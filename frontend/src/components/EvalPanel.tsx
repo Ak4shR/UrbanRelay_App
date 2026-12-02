@@ -1,0 +1,146 @@
+import { useEffect, useState } from "react";
+
+interface Metrics {
+  reports?: number;
+  routing_accuracy?: number | null;
+  duplicate_detection?: { precision: number | null; recall: number | null; f1: number | null; support: number };
+  crew_dispatches?: number;
+  dispatch_precision?: number | null;
+  wasted_dispatch_rate?: number | null;
+  actionability_auc?: number | null;
+  urgency_spearman?: number | null;
+}
+
+interface Judge {
+  status: string;
+  reason?: string;
+  overall?: number;
+  evidence?: number;
+  priority_fit?: number;
+  actionability?: number;
+  judge_model?: string;
+}
+
+interface EvalReport {
+  generated_at: string;
+  data: { reports_evaluated: number; batches: number; window?: string[] };
+  llm: { providers: string[] };
+  system: { metrics: Metrics; judge: Judge; critic_revisions: number };
+  baseline: { name: string; metrics: Metrics; judge: Judge };
+}
+
+// Validated two-series palette (dark surface): system blue, baseline amber.
+const SYS = "#5b8def";
+const BASE = "#c98a55";
+
+const ROWS: { key: string; label: string; better: "higher" | "lower"; get: (m: Metrics) => number | null | undefined }[] = [
+  { key: "dup", label: "Duplicate reports caught (F1)", better: "higher", get: (m) => m.duplicate_detection?.f1 },
+  { key: "prec", label: "Dispatches that led to a repair", better: "higher", get: (m) => m.dispatch_precision },
+  { key: "waste", label: "Dispatches wasted on duplicates or no fault", better: "lower", get: (m) => m.wasted_dispatch_rate },
+  { key: "auc", label: "Urgency score separates real faults (AUC)", better: "higher", get: (m) => m.actionability_auc },
+  { key: "route", label: "Routed to the right department", better: "higher", get: (m) => m.routing_accuracy },
+];
+
+function Bar({ value, color, label }: { value: number | null | undefined; color: string; label: string }) {
+  const v = value == null ? null : Math.max(0, Math.min(1, value));
+  return (
+    <div className="evbar" title={`${label}: ${v == null ? "not available" : v.toFixed(3)}`}>
+      <span className="evbar__track">
+        {v != null && <span className="evbar__fill" style={{ width: `${v * 100}%`, background: color }} />}
+      </span>
+      <span className="evbar__val">{v == null ? "n/a" : `${Math.round(v * 100)}%`}</span>
+    </div>
+  );
+}
+
+export default function EvalPanel({ url }: { url: string }) {
+  const [report, setReport] = useState<EvalReport | null>(null);
+  const [state, setState] = useState<"loading" | "ok" | "missing">("loading");
+
+  useEffect(() => {
+    fetch(url)
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((j: EvalReport) => {
+        setReport(j);
+        setState("ok");
+      })
+      .catch(() => setState("missing"));
+  }, [url]);
+
+  if (state === "loading") return <p className="empty">Loading the latest evaluation.</p>;
+  if (!report)
+    return (
+      <p className="empty">
+        No evaluation has been published yet. The weekly data workflow runs <code>urbanrelay-eval</code> and publishes
+        the results here.
+      </p>
+    );
+  const s = report.system.metrics;
+  const b = report.baseline.metrics;
+  return (
+    <div className="eval">
+      <p className="eval__lede">
+        {report.data.reports_evaluated} real service requests replayed through the agents and through a{" "}
+        {report.baseline.name.toLowerCase()} baseline, then checked against what the city actually did.
+      </p>
+      <div className="legend-row" aria-hidden>
+        <span>
+          <i style={{ background: SYS }} /> Multi-agent system
+        </span>
+        <span>
+          <i style={{ background: BASE }} /> {report.baseline.name}
+        </span>
+      </div>
+      <dl className="evrows">
+        {ROWS.map((row) => (
+          <div key={row.key} className="evrow">
+            <dt>
+              {row.label}
+              <small>{row.better === "higher" ? "higher is better" : "lower is better"}</small>
+            </dt>
+            <dd>
+              <Bar value={row.get(s)} color={SYS} label="Multi-agent system" />
+              <Bar value={row.get(b)} color={BASE} label={report.baseline.name} />
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <table className="evtable">
+        <caption>Raw numbers</caption>
+        <thead>
+          <tr>
+            <th scope="col">Measure</th>
+            <th scope="col">System</th>
+            <th scope="col">Baseline</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Crew dispatches</th>
+            <td>{s.crew_dispatches ?? "n/a"}</td>
+            <td>{b.crew_dispatches ?? "n/a"}</td>
+          </tr>
+          <tr>
+            <th scope="row">Urgency vs. real repair speed (Spearman)</th>
+            <td>{s.urgency_spearman?.toFixed(2) ?? "n/a"}</td>
+            <td>{b.urgency_spearman?.toFixed(2) ?? "n/a"}</td>
+          </tr>
+          <tr>
+            <th scope="row">LLM-as-judge, overall (1 to 5)</th>
+            <td>{report.system.judge.status === "ok" ? report.system.judge.overall : "not run"}</td>
+            <td>{report.baseline.judge.status === "ok" ? report.baseline.judge.overall : "not run"}</td>
+          </tr>
+          <tr>
+            <th scope="row">Critic revisions</th>
+            <td>{report.system.critic_revisions}</td>
+            <td>none</td>
+          </tr>
+        </tbody>
+      </table>
+      <p className="eval__foot">
+        Model: {report.llm.providers.join(", ")}. Generated {new Date(report.generated_at).toLocaleDateString()}.
+        {report.system.judge.status !== "ok" && ` LLM-as-judge needs an API key: ${report.system.judge.reason ?? ""}.`}
+      </p>
+    </div>
+  );
+}

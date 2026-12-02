@@ -1,0 +1,160 @@
+# UrbanRelay
+
+**A LangGraph multi-agent system that takes real reports of urban infrastructure faults from intake to repair-crew dispatch.**
+
+Potholes, dark traffic signals, open manholes, running hydrants and fallen trees arrive as a stream of
+public service requests. Five agents share state to validate them, merge duplicates, gather evidence,
+rank urgency and assign crews. A critic agent sends weak plans back for revision, and a human supervisor
+approves urgent dispatches. Everything is visible on a 3D map as it happens.
+
+**[Watch the live demo](https://ak4shr.github.io/UrbanRelay_App/)** (a recorded run over real requests, replayed in your browser)
+
+[![CI](https://github.com/Ak4shR/UrbanRelay_App/actions/workflows/ci.yml/badge.svg)](https://github.com/Ak4shR/UrbanRelay_App/actions/workflows/ci.yml)
+[![Demo site](https://github.com/Ak4shR/UrbanRelay_App/actions/workflows/pages.yml/badge.svg)](https://github.com/Ak4shR/UrbanRelay_App/actions/workflows/pages.yml)
+[![Open in Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/Ak4shR/UrbanRelay_App)
+
+---
+
+## How it works
+
+```mermaid
+flowchart LR
+    feed[(Real service<br/>requests)] --> intake
+    intake[Intake agent<br/>validate, classify,<br/>flag hazards] --> clustering
+    clustering[Clustering agent<br/>geospatial merge<br/>of duplicates] --> context
+    context[Context agent<br/>ReAct over MCP tools] --> prioritizer
+    prioritizer[Prioritiser agent<br/>urgency 0-100, P1-P4] --> dispatcher
+    dispatcher[Dispatcher agent<br/>Hungarian assignment,<br/>Pydantic work orders] --> critic
+    critic{Critic agent} -- revise priority --> prioritizer
+    critic -- re-plan crews --> dispatcher
+    critic -- approved --> human[Human-in-the-loop<br/>interrupt / resume]
+    human --> commit[(Work orders +<br/>vector memory)]
+    mcp[[MCP server<br/>weather, schools and hospitals,<br/>location history, similar cases,<br/>crew availability]] -.-> context
+```
+
+| Agent | What it does | How |
+|---|---|---|
+| **Intake** | Rejects unusable reports (no location, outside the service area, future timestamps, spam), classifies the fault and flags hazards | Rules plus an LLM batch call for free text. The model can't revive a report that failed hard validation, and its hazard flags are restricted to a fixed vocabulary |
+| **Clustering** | Merges reports of the same fault, including reports that join an incident still open from an earlier batch | Complete-linkage agglomerative clustering on haversine distance (no chaining along a street), with matching addresses counted as the same place |
+| **Context** | Gathers evidence: weather (freeze-thaw, rain), schools and hospitals nearby, earlier requests at the spot, similar past cases, open incidents nearby | The riskiest incidents get a **ReAct loop** in which the LLM chooses tools; the rest get a fixed tool plan. Either way every call goes through the **MCP** protocol |
+| **Prioritiser** | Scores urgency 0 to 100 (P1 is crew within 4 h, P4 is scheduled) with an evidence-citing rationale | A transparent rule score is always computed; the LLM gives its own judgement with the rule score as a reference |
+| **Dispatcher** | Assigns crews and writes **Pydantic work orders** with field instructions | Min-cost bipartite matching (Hungarian algorithm): travel time weighted by priority, skill constraints, capacity, and a "leave queued" option whose cost rises steeply with priority |
+| **Critic** | Reviews the plan and sends it back (a **reflection loop**, up to 2 rounds) | Policy checks: safety floors, P1 response time, skill and department match, capacity. An LLM reviewer adds consistency issues |
+| **Supervisor** | Approves P1 and low-confidence dispatches | LangGraph `interrupt()` pauses the run; the API resumes it with `Command(resume=...)` |
+
+**LLMs.** Gemini 3.8 Flash (`gemini-3.8-flash`) is the primary model, with Groq-hosted Qwen
+(`qwen/qwen3.8-27b`) as the fallback. Both are called over their REST APIs behind a router with
+JSON-schema validation, a repair retry and a circuit breaker. With no API key, every agent falls back to its
+rule path, so the whole system (and CI) runs offline.
+
+**Memory.** Every finished incident is stored in a vector memory (hashed character n-gram embeddings in
+SQLite with cosine search). Older real requests seed it with their actual outcomes, so the agents learn from
+precedent, for example "reports like this at this spot were usually not found on inspection".
+
+**Observability.** LangSmith traces every LangGraph run, agent and raw provider call when
+`LANGSMITH_TRACING=true`.
+
+## Real data, real ground truth
+
+Reports come from a public Open311-style service-request feed via the Socrata API. The default is the
+[NYC Open Data 311 dataset](https://data.cityofnewyork.us/Social-Services/311-Service-Requests-from-2010-to-Present/erm2-nwe9),
+filtered to infrastructure faults. A weekly GitHub Action refreshes the bundled snapshot (requests from
+about 10 days ago, so most are already closed).
+
+Each request's closure record (responding agency, resolution text, time to close) is the **ground truth**.
+It is kept apart from the report and never shown to the agents. Crew rosters and depots are simulated.
+
+## Evaluation
+
+`urbanrelay-eval` replays held-out real requests through the multi-agent system and through an
+**LLM-only baseline** (one model call per batch with no clustering, tools, memory, critic or optimiser).
+It then scores both against the repair records:
+
+- **Duplicate detection** precision, recall and F1 against requests the city closed as duplicates
+- **Dispatch precision**: share of crew dispatches that led to a real repair
+- **Wasted dispatch rate**: dispatches for duplicates or faults that were not found
+- **Actionability AUC**: does the urgency score separate repaired faults from no-fault reports?
+- **Urgency Spearman**: urgency against how fast the city actually fixed it (a proxy)
+- **Routing accuracy** against the responding agency
+- **LLM-as-judge** (1 to 5 on evidence, priority fit and actionability) when an API key is set
+
+The latest results are in [`reports/eval_report.md`](reports/eval_report.md) and the demo's Evaluation
+tab. The Streamlit dashboard (`streamlit run dashboard/app.py`) shows them alongside live work orders.
+
+## Run it
+
+### In the browser (nothing installed locally)
+Click **Open in Codespaces** above. The dev container installs everything. Then run:
+
+```bash
+make api        # FastAPI on :8000, replaying real requests through the agents
+make web        # 3D dashboard on :5173 (proxies /api to :8000)
+make dashboard  # Streamlit evaluation dashboard on :8501
+```
+
+### With Docker
+```bash
+docker run -p 8000:8000 -e GEMINI_API_KEY=... ghcr.io/ak4shr/urbanrelay_app:latest
+# open http://localhost:8000
+```
+
+### Locally
+```bash
+pip install -e ".[dev,dashboard]"
+cd frontend && npm install && cd ..
+cp .env.example .env   # all keys optional
+make api & make web
+```
+
+### Deploy
+- **Render**: New → Blueprint → this repo (uses `render.yaml` and the Dockerfile; free plan).
+- **Any container host**: the image on GHCR serves the API and the built dashboard on `$PORT`.
+- **Static demo**: GitHub Pages, rebuilt by the *Demo site* workflow on every push.
+
+## Configuration
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `GEMINI_API_KEY` / `GEMINI_MODEL` | none / `gemini-3.8-flash` | Primary model |
+| `GROQ_API_KEY` / `GROQ_MODEL` | none / `qwen/qwen3.8-27b` | Fallback model |
+| `FEED_MODE` | `replay` | `replay` (bundled real snapshot, loops), `live` (polls the public API), `off` |
+| `FEED_INTERVAL_S` / `BATCH_SIZE` | `20` / `12` | Batch cadence |
+| `APPROVAL_MIN_LEVEL` | `P1` | Levels at or above this need a supervisor |
+| `AUTO_APPROVE_AFTER_S` | `0` | Auto-approve after N seconds (0 waits for a person) |
+| `MAX_CRITIC_ROUNDS` / `REACT_MAX_INCIDENTS` | `2` / `4` | Reflection depth and how many incidents get a ReAct loop per batch |
+| `ENABLE_NETWORK_TOOLS` | `true` | Weather and OpenStreetMap lookups |
+| `LANGSMITH_TRACING` / `LANGSMITH_API_KEY` | `false` | Tracing |
+
+## API
+
+| Method | Path | |
+|---|---|---|
+| GET | `/api/health`, `/api/status`, `/api/state` | Health, engine status, full snapshot |
+| GET | `/api/stream` | Server-Sent Events: every agent decision as it happens |
+| POST | `/api/reports` | Submit a citizen report (validated, rate-limited) |
+| GET | `/api/approvals` | Work orders waiting for a supervisor |
+| POST | `/api/runs/{run_id}/decisions` | Approve, reject or override, which resumes the paused graph |
+| GET | `/api/work-orders`, `/api/crews`, `/api/eval` | Orders, crews, latest evaluation |
+
+The MCP tool server also runs standalone over stdio: `urbanrelay-mcp`.
+
+## Tests
+
+`pytest` covers data normalisation, every agent (including LLM, ReAct and failure paths), the provider
+adapters, the router's fallback and circuit breaker, the MCP tools, the full LangGraph run with critic
+revisions and interrupt/resume, the API (validation, rate limiting, approvals), the evaluation harness and
+the dashboard. `npm test` covers the frontend state reducer. CI also builds the Docker image and
+smoke-tests it.
+
+## Project layout
+
+```
+urbanrelay/          agents/, llm/, tools/, eval/, graph.py, engine.py, api.py, mcp_server.py
+frontend/            React + deck.gl + MapLibre 3D dashboard (live and replay modes)
+dashboard/           Streamlit evaluation dashboard
+scripts/             snapshot fetcher, demo recorder
+tests/               pytest suite
+.github/workflows/   CI, weekly data refresh, Pages demo, container publishing
+```
+
+MIT licensed.

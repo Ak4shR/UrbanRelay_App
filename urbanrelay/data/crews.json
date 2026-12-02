@@ -1,0 +1,19 @@
+{
+  "note": "Simulated crew roster. Depot locations are approximate borough yards; capacities are illustrative.",
+  "crews": [
+    {"id": "RD-MN", "name": "Road Crew Manhattan", "department": "DOT", "skills": ["pothole_road", "sidewalk_curb"], "depot": "Manhattan yard", "lat": 40.7440, "lon": -74.0060, "capacity": 4},
+    {"id": "RD-BK", "name": "Road Crew Brooklyn", "department": "DOT", "skills": ["pothole_road", "sidewalk_curb"], "depot": "Brooklyn yard", "lat": 40.6782, "lon": -73.9442, "capacity": 4},
+    {"id": "RD-QN", "name": "Road Crew Queens", "department": "DOT", "skills": ["pothole_road", "sidewalk_curb"], "depot": "Queens yard", "lat": 40.7282, "lon": -73.7949, "capacity": 4},
+    {"id": "RD-BX", "name": "Road Crew Bronx", "department": "DOT", "skills": ["pothole_road", "sidewalk_curb"], "depot": "Bronx yard", "lat": 40.8448, "lon": -73.8648, "capacity": 4},
+    {"id": "RD-SI", "name": "Road Crew Staten Island", "department": "DOT", "skills": ["pothole_road", "sidewalk_curb"], "depot": "Staten Island yard", "lat": 40.5795, "lon": -74.1502, "capacity": 3},
+    {"id": "EL-NORTH", "name": "Signals & Lighting North", "department": "DOT", "skills": ["street_light", "traffic_signal"], "depot": "Harlem electrical shop", "lat": 40.8116, "lon": -73.9465, "capacity": 4},
+    {"id": "EL-SOUTH", "name": "Signals & Lighting South", "department": "DOT", "skills": ["street_light", "traffic_signal"], "depot": "Sunset Park electrical shop", "lat": 40.6455, "lon": -74.0124, "capacity": 4},
+    {"id": "EL-EAST", "name": "Signals & Lighting East", "department": "DOT", "skills": ["street_light", "traffic_signal"], "depot": "Maspeth electrical shop", "lat": 40.7230, "lon": -73.9120, "capacity": 4},
+    {"id": "WS-1", "name": "Water & Sewer Unit 1", "department": "DEP", "skills": ["water_main_hydrant", "sewer_drainage"], "depot": "Manhattan field office", "lat": 40.7590, "lon": -73.9845, "capacity": 3},
+    {"id": "WS-2", "name": "Water & Sewer Unit 2", "department": "DEP", "skills": ["water_main_hydrant", "sewer_drainage"], "depot": "Brooklyn field office", "lat": 40.6620, "lon": -73.9040, "capacity": 3},
+    {"id": "WS-3", "name": "Water & Sewer Unit 3", "department": "DEP", "skills": ["water_main_hydrant", "sewer_drainage"], "depot": "Queens field office", "lat": 40.7420, "lon": -73.8230, "capacity": 3},
+    {"id": "TR-1", "name": "Forestry Crew West", "department": "DPR", "skills": ["tree_hazard"], "depot": "Five Boroughs shop", "lat": 40.7929, "lon": -73.9220, "capacity": 3},
+    {"id": "TR-2", "name": "Forestry Crew East", "department": "DPR", "skills": ["tree_hazard"], "depot": "Forest Park yard", "lat": 40.7003, "lon": -73.8560, "capacity": 3},
+    {"id": "GN-1", "name": "General Maintenance", "department": "DOT", "skills": ["pothole_road", "sidewalk_curb", "street_light", "other"], "depot": "Central yard", "lat": 40.7306, "lon": -73.9352, "capacity": 3}
+  ]
+}

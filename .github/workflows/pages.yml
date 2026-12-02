@@ -1,0 +1,60 @@
+name: Demo site
+
+# Records the agents working on the real-data snapshot and publishes the replay to GitHub Pages.
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: [Data refresh]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e .
+      - name: Ensure a snapshot exists
+        run: test -f urbanrelay/data/snapshot.json.gz || python scripts/fetch_snapshot.py
+      - name: Ensure an evaluation exists
+        run: test -f reports/eval_report.json || urbanrelay-eval --batches 20 --out reports
+      - name: Record the demo run
+        env:
+          GEMINI_API_KEY: ${{ vars.DEMO_USE_LLM == 'true' && secrets.GEMINI_API_KEY || '' }}
+          GROQ_API_KEY: ${{ vars.DEMO_USE_LLM == 'true' && secrets.GROQ_API_KEY || '' }}
+        run: python scripts/build_demo.py --batches 24 --batch-size 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build site
+        working-directory: frontend
+        env:
+          VITE_MODE: demo
+          VITE_BASE: /${{ github.event.repository.name }}/
+        run: |
+          npm install --no-audit --no-fund
+          npx vite build
+          cp dist/index.html dist/404.html
+          touch dist/.nojekyll
+      - name: Publish to gh-pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: frontend/dist
+          force_orphan: true
+          commit_message: Publish demo

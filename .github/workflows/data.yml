@@ -1,0 +1,53 @@
+name: Data refresh
+
+# Pulls a fresh snapshot of real service requests, re-runs the evaluation and commits both.
+on:
+  schedule:
+    - cron: "17 5 * * 1"  # Mondays 05:17 UTC
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [scripts/fetch_snapshot.py, urbanrelay/eval/**]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e .
+      - name: Fetch snapshot
+        env:
+          SOCRATA_APP_TOKEN: ${{ secrets.SOCRATA_APP_TOKEN }}
+        run: python scripts/fetch_snapshot.py --days-ago 10 --span-days 3 --limit 2500
+      - name: Evaluate
+        env:
+          # LLM keys are only used when the repository variable EVAL_USE_LLM is "true".
+          GEMINI_API_KEY: ${{ vars.EVAL_USE_LLM == 'true' && secrets.GEMINI_API_KEY || '' }}
+          GROQ_API_KEY: ${{ vars.EVAL_USE_LLM == 'true' && secrets.GROQ_API_KEY || '' }}
+          LANGSMITH_TRACING: ${{ secrets.LANGSMITH_API_KEY != '' && 'true' || 'false' }}
+          LANGSMITH_API_KEY: ${{ secrets.LANGSMITH_API_KEY }}
+          LANGSMITH_PROJECT: urbanrelay-eval
+        run: urbanrelay-eval --batches 30 --batch-size 15 --out reports
+      - name: Summary
+        run: cat reports/eval_report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Commit
+        run: |
+          git config user.name "urbanrelay-bot"
+          git config user.email "urbanrelay-bot@users.noreply.github.com"
+          git add urbanrelay/data/snapshot.json.gz reports/
+          git diff --cached --quiet && exit 0
+          git commit -m "Refresh real-data snapshot and evaluation"
+          git pull --rebase origin main
+          git push

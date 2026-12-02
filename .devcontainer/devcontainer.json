@@ -1,0 +1,22 @@
+{
+  "name": "UrbanRelay",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "22" }
+  },
+  "postCreateCommand": "pip install -e '.[dev,dashboard]' && cd frontend && npm install --no-audit --no-fund",
+  "forwardPorts": [8000, 5173, 8501],
+  "portsAttributes": {
+    "8000": { "label": "API" },
+    "5173": { "label": "Dashboard (Vite)", "onAutoForward": "openBrowser" },
+    "8501": { "label": "Evaluation (Streamlit)" }
+  },
+  "secrets": {
+    "GEMINI_API_KEY": { "description": "Optional: Gemini key for the primary model" },
+    "GROQ_API_KEY": { "description": "Optional: Groq key for the Qwen fallback" },
+    "LANGSMITH_API_KEY": { "description": "Optional: LangSmith tracing" }
+  },
+  "customizations": {
+    "vscode": { "extensions": ["ms-python.python", "charliermarsh.ruff", "dbaeumer.vscode-eslint"] }
+  }
+}
