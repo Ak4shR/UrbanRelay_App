@@ -210,3 +210,16 @@ def test_critical_sites_prefetch_fills_tiles_with_one_request():
     assert session.calls == 1
     assert svc.prefetch(40, -75, 42, -73) == -1  # box too large
     assert CriticalSitesService(session=Session(fail=True)).prefetch(40.65, -74.0, 40.8, -73.85) == -1
+
+
+def test_breakers_stop_hammering_failing_services():
+    session = Session(fail=True)
+    svc = CriticalSitesService(session=session)
+    for i in range(10):
+        svc.near(40.0 + i * 0.05, -73.9)
+    assert session.calls == 3
+    wsession = Session(fail=True)
+    w = WeatherService(session=wsession)
+    for i in range(10):
+        w.at(40.0 + i * 0.5, -73.9)
+    assert wsession.calls == 3

@@ -45,6 +45,28 @@ WMO_LABELS = {
 }
 
 
+class _Breaker:
+    """Stop calling a struggling public service for a while after repeated failures."""
+
+    def __init__(self, threshold: int = 3, cooldown_s: float = 600.0):
+        self.threshold, self.cooldown_s = threshold, cooldown_s
+        self.failures = 0
+        self.open_until = 0.0
+
+    @property
+    def open(self) -> bool:
+        return time.time() < self.open_until
+
+    def ok(self) -> None:
+        self.failures = 0
+
+    def fail(self) -> None:
+        self.failures += 1
+        if self.failures >= self.threshold:
+            self.open_until = time.time() + self.cooldown_s
+            self.failures = 0
+
+
 class WeatherService:
     FORECAST = "https://api.open-meteo.com/v1/forecast"
     ARCHIVE = "https://archive-api.open-meteo.com/v1/archive"
@@ -55,12 +77,15 @@ class WeatherService:
         self.timeout = timeout
         self._cache: dict[tuple[float, float, str], dict[str, Any] | None] = {}
         self._lock = threading.Lock()
+        self.breaker = _Breaker()
 
     def _hourly(self, lat: float, lon: float, day: datetime) -> dict[str, Any] | None:
         key = (round(lat, 1), round(lon, 1), day.strftime("%Y-%m-%d"))
         with self._lock:
             if key in self._cache:
                 return self._cache[key]
+        if self.breaker.open:
+            return None
         now = datetime.now(UTC)
         common = {
             "latitude": key[0],
@@ -79,9 +104,11 @@ class WeatherService:
             resp = self.session.get(url, params=params, timeout=self.timeout)
             resp.raise_for_status()
             data = resp.json().get("hourly")
+            self.breaker.ok()
         except (requests.RequestException, ValueError) as exc:
             log.info("weather lookup failed: %s", exc)
-            data = None
+            self.breaker.fail()
+            return None  # not cached: a later call may succeed
         with self._lock:
             self._cache[key] = data
         return data
@@ -130,10 +157,11 @@ class CriticalSitesService:
     TILE_DEG = 0.02
     KINDS = "school|hospital|clinic|kindergarten|fire_station|nursing_home|college"
 
-    def __init__(self, enabled: bool = True, session: requests.Session | None = None, timeout: float = 12.0):
+    def __init__(self, enabled: bool = True, session: requests.Session | None = None, timeout: float = 8.0):
         self.enabled = enabled
         self.session = session or requests.Session()
         self.timeout = timeout
+        self.breaker = _Breaker()
         self._tiles: dict[tuple[int, int], list[dict[str, Any]] | None] = {}
         self._failed_at: dict[tuple[int, int], float] = {}
         self._lock = threading.Lock()
@@ -145,7 +173,7 @@ class CriticalSitesService:
         with self._lock:
             if key in self._tiles:
                 return self._tiles[key]
-            if time.time() - self._failed_at.get(key, 0) < 600:
+            if time.time() - self._failed_at.get(key, 0) < 600 or self.breaker.open:
                 return None
         s, w = key[0] * self.TILE_DEG, key[1] * self.TILE_DEG
         n, e = s + self.TILE_DEG, w + self.TILE_DEG
@@ -175,7 +203,9 @@ class CriticalSitesService:
             log.info("overpass lookup failed: %s", exc)
             with self._lock:
                 self._failed_at[key] = time.time()
+            self.breaker.fail()
             return None
+        self.breaker.ok()
         with self._lock:
             self._tiles[key] = sites
         return sites
