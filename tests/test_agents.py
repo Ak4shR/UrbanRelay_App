@@ -306,6 +306,7 @@ def test_human_decisions_and_commit(deps, batch):
     assert status[pending[1]["id"]] == "rejected"
     assert status[pending[2]["id"]] == "queued"  # no decision → held back, never auto-dispatched
     assert len(events) == 2
+    assert "rejected" in events[1]["message"] and "rejectd" not in events[1]["message"]
     out = commit(deps, run, c["incidents"], p["assessments"], updated)
     final = {o["id"]: o["status"] for o in out["work_orders"]}
     assert final[pending[0]["id"]] == "dispatched"

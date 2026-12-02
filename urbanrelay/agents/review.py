@@ -15,6 +15,8 @@ from urbanrelay.models import (
     level_floor_score,
 )
 
+PAST = {"approve": "approved", "reject": "rejected", "override": "re-prioritised and approved"}
+
 
 def pending_approvals(work_orders: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [
@@ -63,7 +65,7 @@ def apply_decisions(
                     run_id,
                     "human",
                     "approval_resolved",
-                    f"{dec.reviewer} {dec.decision}d {wo.id} ({wo.level}, {wo.category.replace('_', ' ')})",
+                    f"{dec.reviewer} {PAST[dec.decision]} {wo.id} ({wo.level}, {wo.category.replace('_', ' ')})",
                     incident_id=wo.incident_id,
                     work_order=wo.model_dump(mode="json"),
                     decision=dec.decision,
