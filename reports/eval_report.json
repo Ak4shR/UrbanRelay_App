@@ -1,20 +1,21 @@
 {
-  "generated_at": "2026-12-02T00:45:58.561855+00:00",
+  "generated_at": "2026-12-02T00:47:57.358204+00:00",
   "data": {
     "reports_evaluated": 450,
     "batches": 30,
     "batch_size": 15,
-    "history_reports": 786,
+    "history_reports": 1004,
     "window": [
-      "2026-11-20T09:33:00+00:00",
-      "2026-11-20T23:14:30+00:00"
+      "2026-11-09T17:50:00+00:00",
+      "2026-11-10T12:39:16+00:00"
     ],
     "truth_outcomes": {
-      "open": 189,
-      "other": 199,
-      "referred": 29,
-      "not_found": 16,
-      "repaired": 17
+      "open": 210,
+      "referred": 72,
+      "repaired": 64,
+      "not_found": 73,
+      "other": 29,
+      "duplicate": 2
     }
   },
   "llm": {
@@ -28,23 +29,26 @@
       "reports": 450,
       "routing_accuracy": 1.0,
       "duplicate_detection": {
-        "precision": 0.0,
+        "precision": null,
         "recall": null,
         "f1": null,
-        "support": 0
+        "support": 2,
+        "note": "source labels too few duplicates to score"
       },
-      "crew_dispatches": 403,
-      "dispatch_precision": 0.0397,
-      "wasted_dispatch_rate": 0.0323,
-      "actionability_auc": 0.4632,
-      "urgency_spearman": -0.0395,
-      "score_mean": 30.1362
+      "crew_dispatches": 139,
+      "merged_reports": 22,
+      "dispatches_with_known_outcome": 44,
+      "dispatch_precision": 0.2955,
+      "wasted_dispatch_rate": 0.7045,
+      "actionability_auc": 0.6348,
+      "urgency_spearman": -0.2237,
+      "score_mean": 33.3198
     },
     "latency_s": {
-      "mean_per_batch": 2.053,
-      "max_per_batch": 51.043
+      "mean_per_batch": 1.037,
+      "max_per_batch": 16.478
     },
-    "critic_revisions": 15,
+    "critic_revisions": 18,
     "judge": {
       "status": "skipped",
       "reason": "no LLM API key configured"
@@ -60,14 +64,17 @@
         "precision": null,
         "recall": null,
         "f1": null,
-        "support": 0
+        "support": 2,
+        "note": "source labels too few duplicates to score"
       },
       "crew_dispatches": 450,
-      "dispatch_precision": 0.0378,
-      "wasted_dispatch_rate": 0.0356,
-      "actionability_auc": 0.4081,
-      "urgency_spearman": -0.3062,
-      "score_mean": 28.6844
+      "merged_reports": 0,
+      "dispatches_with_known_outcome": 211,
+      "dispatch_precision": 0.3033,
+      "wasted_dispatch_rate": 0.6967,
+      "actionability_auc": 0.6332,
+      "urgency_spearman": -0.1786,
+      "score_mean": 28.6667
     },
     "judge": {
       "status": "skipped",
