@@ -1,0 +1,84 @@
+{
+  "generated_at": "2026-12-02T00:53:35.256016+00:00",
+  "data": {
+    "reports_evaluated": 450,
+    "batches": 30,
+    "batch_size": 15,
+    "history_reports": 1004,
+    "window": [
+      "2026-11-09T17:50:00+00:00",
+      "2026-11-10T12:39:16+00:00"
+    ],
+    "truth_outcomes": {
+      "open": 210,
+      "referred": 72,
+      "repaired": 64,
+      "not_found": 73,
+      "other": 29,
+      "duplicate": 2
+    }
+  },
+  "llm": {
+    "providers": [
+      "offline rules"
+    ],
+    "stats": {}
+  },
+  "system": {
+    "metrics": {
+      "reports": 450,
+      "routing_accuracy": 1.0,
+      "duplicate_detection": {
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "support": 2,
+        "note": "source labels too few duplicates to score"
+      },
+      "crew_dispatches": 139,
+      "merged_reports": 22,
+      "dispatches_with_known_outcome": 44,
+      "dispatch_precision": 0.2955,
+      "wasted_dispatch_rate": 0.7045,
+      "actionability_auc": 0.6479,
+      "urgency_spearman": -0.2178,
+      "score_mean": 33.3553
+    },
+    "latency_s": {
+      "mean_per_batch": 1.003,
+      "max_per_batch": 16.368
+    },
+    "critic_revisions": 18,
+    "judge": {
+      "status": "skipped",
+      "reason": "no LLM API key configured"
+    }
+  },
+  "baseline": {
+    "name": "rules-only single pass",
+    "served_by": "rules-single-pass",
+    "metrics": {
+      "reports": 450,
+      "routing_accuracy": 1.0,
+      "duplicate_detection": {
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "support": 2,
+        "note": "source labels too few duplicates to score"
+      },
+      "crew_dispatches": 450,
+      "merged_reports": 0,
+      "dispatches_with_known_outcome": 211,
+      "dispatch_precision": 0.3033,
+      "wasted_dispatch_rate": 0.6967,
+      "actionability_auc": 0.6332,
+      "urgency_spearman": -0.1786,
+      "score_mean": 28.6667
+    },
+    "judge": {
+      "status": "skipped",
+      "reason": "no LLM API key configured"
+    }
+  }
+}
