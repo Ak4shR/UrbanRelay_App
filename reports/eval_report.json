@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-02T00:47:57.358204+00:00",
+  "generated_at": "2026-12-02T00:53:35.256016+00:00",
   "data": {
     "reports_evaluated": 450,
     "batches": 30,
@@ -40,13 +40,13 @@
       "dispatches_with_known_outcome": 44,
       "dispatch_precision": 0.2955,
       "wasted_dispatch_rate": 0.7045,
-      "actionability_auc": 0.6348,
-      "urgency_spearman": -0.2237,
-      "score_mean": 33.3198
+      "actionability_auc": 0.6479,
+      "urgency_spearman": -0.2178,
+      "score_mean": 33.3553
     },
     "latency_s": {
-      "mean_per_batch": 1.037,
-      "max_per_batch": 16.478
+      "mean_per_batch": 1.003,
+      "max_per_batch": 16.368
     },
     "critic_revisions": 18,
     "judge": {
