@@ -1,20 +1,20 @@
 {
-  "generated_at": "2026-12-02T00:43:45.550904+00:00",
+  "generated_at": "2026-12-02T00:45:58.561855+00:00",
   "data": {
     "reports_evaluated": 450,
     "batches": 30,
     "batch_size": 15,
-    "history_reports": 785,
+    "history_reports": 786,
     "window": [
-      "2026-11-20T09:32:00+00:00",
-      "2026-11-20T23:11:00+00:00"
+      "2026-11-20T09:33:00+00:00",
+      "2026-11-20T23:14:30+00:00"
     ],
     "truth_outcomes": {
-      "open": 190,
+      "open": 189,
       "other": 199,
       "referred": 29,
       "not_found": 16,
-      "repaired": 16
+      "repaired": 17
     }
   },
   "llm": {
@@ -33,18 +33,18 @@
         "f1": null,
         "support": 0
       },
-      "crew_dispatches": 405,
-      "dispatch_precision": 0.0395,
-      "wasted_dispatch_rate": 0.0321,
-      "actionability_auc": 0.4648,
-      "urgency_spearman": 0.0102,
-      "score_mean": 30.1229
+      "crew_dispatches": 403,
+      "dispatch_precision": 0.0397,
+      "wasted_dispatch_rate": 0.0323,
+      "actionability_auc": 0.4632,
+      "urgency_spearman": -0.0395,
+      "score_mean": 30.1362
     },
     "latency_s": {
-      "mean_per_batch": 0.976,
-      "max_per_batch": 25.077
+      "mean_per_batch": 2.053,
+      "max_per_batch": 51.043
     },
-    "critic_revisions": 14,
+    "critic_revisions": 15,
     "judge": {
       "status": "skipped",
       "reason": "no LLM API key configured"
@@ -63,11 +63,11 @@
         "support": 0
       },
       "crew_dispatches": 450,
-      "dispatch_precision": 0.0356,
+      "dispatch_precision": 0.0378,
       "wasted_dispatch_rate": 0.0356,
-      "actionability_auc": 0.4102,
-      "urgency_spearman": -0.3081,
-      "score_mean": 28.6711
+      "actionability_auc": 0.4081,
+      "urgency_spearman": -0.3062,
+      "score_mean": 28.6844
     },
     "judge": {
       "status": "skipped",
