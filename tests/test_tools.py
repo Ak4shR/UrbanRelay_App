@@ -187,3 +187,26 @@ def test_store_simulation_completes_orders():
     assert store.complete_due_orders(utcnow(), sim_speed=60) == [wo]
     assert store.crew_load()["RD-MN"] == 0
     assert store.complete_due_orders(utcnow()) == []
+
+
+def test_critical_sites_prefetch_fills_tiles_with_one_request():
+    payload = {
+        "elements": [
+            {"type": "node", "lat": 40.7001, "lon": -73.9001, "tags": {"amenity": "school", "name": "PS 1"}},
+            {
+                "type": "node",
+                "lat": 40.7501,
+                "lon": -73.9501,
+                "tags": {"amenity": "hospital", "name": "General"},
+            },
+        ]
+    }
+    session = Session(payload)
+    svc = CriticalSitesService(session=session)
+    assert svc.prefetch(40.65, -74.0, 40.80, -73.85) == 2
+    assert svc.near(40.7, -73.9, 100)[0]["name"] == "PS 1"
+    assert svc.near(40.75, -73.95, 100)[0]["name"] == "General"
+    assert svc.near(40.72, -73.92, 100) == []  # tile known and empty: no extra request
+    assert session.calls == 1
+    assert svc.prefetch(40, -75, 42, -73) == -1  # box too large
+    assert CriticalSitesService(session=Session(fail=True)).prefetch(40.65, -74.0, 40.8, -73.85) == -1

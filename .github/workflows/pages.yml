@@ -45,7 +45,7 @@ jobs:
         working-directory: frontend
         env:
           VITE_MODE: demo
-          VITE_BASE: /${{ github.event.repository.name }}/
+          VITE_BASE: ./
         run: |
           npm install --no-audit --no-fund
           npx vite build

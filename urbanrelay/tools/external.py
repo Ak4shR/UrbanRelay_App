@@ -180,6 +180,55 @@ class CriticalSitesService:
             self._tiles[key] = sites
         return sites
 
+    def prefetch(self, south: float, west: float, north: float, east: float, max_deg: float = 0.6) -> int:
+        """Load every site in a bounding box with ONE query and fill the tile cache from it.
+
+        Avoids one request per tile when a whole city is processed. Returns the number of sites
+        loaded, or -1 if the lookup failed (per-tile lookups still work afterwards).
+        """
+        if not self.enabled or north <= south or east <= west:
+            return -1
+        if north - south > max_deg or east - west > max_deg:
+            return -1  # too large for a single polite query
+        query = (
+            f'[out:json][timeout:90];nwr["amenity"~"^({self.KINDS})$"]({south:.5f},{west:.5f},{north:.5f},{east:.5f});'
+            "out center tags;"
+        )
+        try:
+            resp = self.session.post(self.URL, data={"data": query}, timeout=max(self.timeout, 100))
+            resp.raise_for_status()
+            elements = resp.json().get("elements", [])
+        except (requests.RequestException, ValueError) as exc:
+            log.info("overpass prefetch failed: %s", exc)
+            return -1
+        tiles: dict[tuple[int, int], list[dict[str, Any]]] = {}
+        k0, k1 = self._tile_key(south, west), self._tile_key(north, east)
+        for a in range(k0[0] + 1, k1[0]):  # only tiles fully inside the box are complete
+            for b in range(k0[1] + 1, k1[1]):
+                tiles[(a, b)] = []
+        count = 0
+        for el in elements:
+            lat = el.get("lat") or (el.get("center") or {}).get("lat")
+            lon = el.get("lon") or (el.get("center") or {}).get("lon")
+            if lat is None or lon is None:
+                continue
+            key = self._tile_key(float(lat), float(lon))
+            if key not in tiles:
+                continue
+            tags = el.get("tags", {})
+            tiles[key].append(
+                {
+                    "name": tags.get("name") or tags.get("amenity", "site").replace("_", " ").title(),
+                    "kind": tags.get("amenity", "site"),
+                    "lat": float(lat),
+                    "lon": float(lon),
+                }
+            )
+            count += 1
+        with self._lock:
+            self._tiles.update(tiles)
+        return count
+
     def near(self, lat: float, lon: float, radius_m: float = 200.0) -> list[dict[str, Any]] | None:
         if not self.enabled:
             return None

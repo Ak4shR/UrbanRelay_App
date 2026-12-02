@@ -125,6 +125,7 @@ class Engine:
         if not reports:
             log.warning("no bundled snapshot found; replay feed is empty")
             return
+        self.prefetch_area(reports)
         cut = int(len(reports) * history_fraction)
         history, live = reports[:cut], reports[cut:]
         as_of = live[0].created_at if live else None
@@ -132,6 +133,18 @@ class Engine:
         self.replay_queue = list(live)
         self._replay_source = list(live)
         self.replay_total = len(live)
+
+    def prefetch_area(self, reports: list[Report]) -> None:
+        """Warm the schools/hospitals cache for the whole area in one request."""
+        pts = [(r.lat, r.lon) for r in reports if r.lat is not None and r.lon is not None]
+        if not pts or not self.settings.enable_network_tools:
+            return
+        lats, lons = sorted(p[0] for p in pts), sorted(p[1] for p in pts)
+        # Trim the 1% extremes so one stray geocode can't blow up the box.
+        lo, hi = int(len(pts) * 0.01), max(0, int(len(pts) * 0.99) - 1)
+        pad = 0.03
+        n = self.tools.sites.prefetch(lats[lo] - pad, lons[lo] - pad, lats[hi] + pad, lons[hi] + pad)
+        log.info("prefetched %s critical sites", n)
 
     def _fetch_recent(self, limit: int = 800) -> list[Report]:
         """No bundled snapshot: pull recent real requests straight from the public API."""
