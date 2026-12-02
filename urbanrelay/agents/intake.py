@@ -35,7 +35,10 @@ KEYWORD_CATEGORY: tuple[tuple[str, str], ...] = (
     (r"street ?light|lamp ?post|lamppost|light out|streetlamp", "street_light"),
     (r"traffic (signal|light)|signal (out|dark)|pedestrian signal|ped signal|controller", "traffic_signal"),
     (r"sidewalk|curb|kerb|trip hazard", "sidewalk_curb"),
-    (r"hydrant|water main|main break|water leak|no water|leak", "water_main_hydrant"),
+    (
+        r"hydrant|water main|main break|broken main|burst main|water leak|no water|gushing|leak",
+        "water_main_hydrant",
+    ),
     (r"sewer|catch basin|manhole|drain|flood|backup", "sewer_drainage"),
     (r"tree|branch|limb", "tree_hazard"),
 )
@@ -44,7 +47,7 @@ HAZARD_PATTERNS: tuple[tuple[str, str], ...] = (
     (r"cave[- ]?in|sink ?hole|collapse", "cave_in"),
     (r"wire[s]? exposed|exposed wire|live wire|wires? down|sparking", "exposed_wiring"),
     (r"manhole (cover )?(missing|open)|missing manhole|open manhole", "open_manhole"),
-    (r"water main|main break|gushing|geyser", "water_main_break"),
+    (r"water main|main break|broken main|burst main|gushing|geyser", "water_main_break"),
     (r"signal (out|dark)|all (lights|signals) out|traffic light out|signal not working", "signal_outage"),
     (r"flood|backing up|sewer backup|backup", "flooding"),
     (r"hydrant running|hydrant (leaking|open)", "hydrant_running"),

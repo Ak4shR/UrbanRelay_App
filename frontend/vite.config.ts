@@ -9,7 +9,13 @@ export default defineConfig({
   build: {
     chunkSizeWarningLimit: 2500,
     rollupOptions: {
-      output: { manualChunks: { map: ["maplibre-gl", "react-map-gl"], deck: ["@deck.gl/core", "@deck.gl/layers", "@deck.gl/react"] } },
+      output: {
+        manualChunks(id) {
+          if (id.includes("node_modules/maplibre-gl") || id.includes("node_modules/react-map-gl")) return "map";
+          if (id.includes("node_modules/@deck.gl") || id.includes("node_modules/@luma.gl") || id.includes("node_modules/@loaders.gl")) return "deck";
+          return undefined;
+        },
+      },
     },
   },
   test: { environment: "node" },

@@ -21,10 +21,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: main
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -38,7 +38,7 @@ jobs:
           GEMINI_API_KEY: ${{ vars.DEMO_USE_LLM == 'true' && secrets.GEMINI_API_KEY || '' }}
           GROQ_API_KEY: ${{ vars.DEMO_USE_LLM == 'true' && secrets.GROQ_API_KEY || '' }}
         run: python scripts/build_demo.py --batches 24 --batch-size 12
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       - name: Build site
