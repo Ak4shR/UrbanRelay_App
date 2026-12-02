@@ -35,9 +35,13 @@ jobs:
         run: test -f reports/eval_report.json || urbanrelay-eval --batches 20 --out reports
       - name: Record the demo run
         env:
+          # P2 and above need a supervisor in the recording, so the human-in-the-loop step is visible.
+          APPROVAL_MIN_LEVEL: P2
           GEMINI_API_KEY: ${{ vars.DEMO_USE_LLM == 'true' && secrets.GEMINI_API_KEY || '' }}
           GROQ_API_KEY: ${{ vars.DEMO_USE_LLM == 'true' && secrets.GROQ_API_KEY || '' }}
-        run: python scripts/build_demo.py --batches 24 --batch-size 12
+        run: |
+          python scripts/build_demo.py --batches 24 --batch-size 12
+          python -c "import json;m=json.load(open('frontend/public/demo/replay.json'))['meta'];print('::notice title=Tool health::'+json.dumps(m.get('tool_health')))"
       - uses: actions/setup-node@v5
         with:
           node-version: 22

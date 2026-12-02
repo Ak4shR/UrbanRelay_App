@@ -219,7 +219,7 @@ def run_prioritizer(
             run_id,
             "prioritizer",
             "revision" if revision else "priorities_set",
-            f"{verb} {len(targets)} incidents → P1 {dist['P1']} · P2 {dist['P2']} · P3 {dist['P3']} · P4 {dist['P4']}",
+            f"{verb} {len(targets)} incidents: P1 {dist['P1']}, P2 {dist['P2']}, P3 {dist['P3']}, P4 {dist['P4']}",
             assessments=[assessments[t.id].model_dump(mode="json") for t in targets],
             revision=revision,
         )

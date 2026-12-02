@@ -45,6 +45,12 @@ WMO_LABELS = {
 }
 
 
+def _session() -> requests.Session:
+    s = requests.Session()
+    s.headers["User-Agent"] = "UrbanRelay/1.0 (+https://github.com/Ak4shR/UrbanRelay_App)"
+    return s
+
+
 class _Breaker:
     """Stop calling a struggling public service for a while after repeated failures."""
 
@@ -67,20 +73,38 @@ class _Breaker:
             self.failures = 0
 
 
+class _Health:
+    def __init__(self) -> None:
+        self.calls = 0
+        self.failures = 0
+        self.last_error: str | None = None
+
+    def record(self, error: Exception | None = None) -> None:
+        self.calls += 1
+        if error is not None:
+            self.failures += 1
+            self.last_error = f"{type(error).__name__}: {error}"[:200]
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"calls": self.calls, "failures": self.failures, "last_error": self.last_error}
+
+
 class WeatherService:
     FORECAST = "https://api.open-meteo.com/v1/forecast"
     ARCHIVE = "https://archive-api.open-meteo.com/v1/archive"
 
     def __init__(self, enabled: bool = True, session: requests.Session | None = None, timeout: float = 6.0):
         self.enabled = enabled
-        self.session = session or requests.Session()
+        self.session = session or _session()
         self.timeout = timeout
         self._cache: dict[tuple[float, float, str], dict[str, Any] | None] = {}
         self._lock = threading.Lock()
         self.breaker = _Breaker()
+        self.health = _Health()
 
     def _hourly(self, lat: float, lon: float, day: datetime) -> dict[str, Any] | None:
-        key = (round(lat, 1), round(lon, 1), day.strftime("%Y-%m-%d"))
+        # Weather is regional: a ~25 km grid keeps a whole city to a handful of requests.
+        key = (round(lat * 4) / 4, round(lon * 4) / 4, day.strftime("%Y-%m-%d"))
         with self._lock:
             if key in self._cache:
                 return self._cache[key]
@@ -105,9 +129,11 @@ class WeatherService:
             resp.raise_for_status()
             data = resp.json().get("hourly")
             self.breaker.ok()
+            self.health.record()
         except (requests.RequestException, ValueError) as exc:
             log.info("weather lookup failed: %s", exc)
             self.breaker.fail()
+            self.health.record(exc)
             return None  # not cached: a later call may succeed
         with self._lock:
             self._cache[key] = data
@@ -159,9 +185,11 @@ class CriticalSitesService:
 
     def __init__(self, enabled: bool = True, session: requests.Session | None = None, timeout: float = 8.0):
         self.enabled = enabled
-        self.session = session or requests.Session()
+        self.session = session or _session()
         self.timeout = timeout
         self.breaker = _Breaker()
+        self.health = _Health()
+        self.prefetched: int | None = None
         self._tiles: dict[tuple[int, int], list[dict[str, Any]] | None] = {}
         self._failed_at: dict[tuple[int, int], float] = {}
         self._lock = threading.Lock()
@@ -204,8 +232,10 @@ class CriticalSitesService:
             with self._lock:
                 self._failed_at[key] = time.time()
             self.breaker.fail()
+            self.health.record(exc)
             return None
         self.breaker.ok()
+        self.health.record()
         with self._lock:
             self._tiles[key] = sites
         return sites
@@ -228,8 +258,11 @@ class CriticalSitesService:
             resp = self.session.post(self.URL, data={"data": query}, timeout=max(self.timeout, 100))
             resp.raise_for_status()
             elements = resp.json().get("elements", [])
+            self.health.record()
         except (requests.RequestException, ValueError) as exc:
             log.info("overpass prefetch failed: %s", exc)
+            self.health.record(exc)
+            self.prefetched = -1
             return -1
         tiles: dict[tuple[int, int], list[dict[str, Any]]] = {}
         k0, k1 = self._tile_key(south, west), self._tile_key(north, east)
@@ -257,6 +290,7 @@ class CriticalSitesService:
             count += 1
         with self._lock:
             self._tiles.update(tiles)
+        self.prefetched = count
         return count
 
     def near(self, lat: float, lon: float, radius_m: float = 200.0) -> list[dict[str, Any]] | None:

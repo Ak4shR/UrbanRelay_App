@@ -67,6 +67,8 @@ describe("reducer", () => {
     s = apply(s, ev("work_orders_committed", "dispatcher", {}), 3);
     expect(Object.keys(s.incidents)).toHaveLength(0);
     expect(s.feed).toHaveLength(2);
+    s = apply(s, ev("context_ready", "context", { context: { risk_factors: [] } }, null), 4);
+    expect(s.feed).toHaveLength(2);
   });
 
   it("does not mutate the previous state", () => {

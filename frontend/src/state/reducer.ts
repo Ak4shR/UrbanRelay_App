@@ -77,6 +77,16 @@ export type Action =
 
 const FEED_LIMIT = 250;
 
+/** Events that update state but would only add noise to the decision feed. */
+function quiet(ev: AgentEvent): boolean {
+  if (ev.kind === "tool_call") return true;
+  if (ev.kind === "context_ready") {
+    const ctx = (ev.data?.context ?? {}) as { risk_factors?: unknown[] };
+    return !Array.isArray(ctx.risk_factors) || ctx.risk_factors.length === 0;
+  }
+  return false;
+}
+
 export const emptyStats: Stats = {
   reports: 0,
   rejected: 0,
@@ -153,7 +163,7 @@ export function apply(prev: State, ev: AgentEvent, at: number): State {
     agents: { ...prev.agents },
     pending: { ...prev.pending },
     stats: { ...prev.stats },
-    feed: ev.kind === "tool_call" ? prev.feed : [ev, ...prev.feed].slice(0, FEED_LIMIT),
+    feed: quiet(ev) ? prev.feed : [ev, ...prev.feed].slice(0, FEED_LIMIT),
     lastEventTs: ev.ts,
   };
   const agent = ev.agent as AgentName;

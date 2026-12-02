@@ -43,7 +43,8 @@ INFRA_COMPLAINT_TYPES: tuple[str, ...] = (
 
 FIELDS = (
     "unique_key,created_date,closed_date,agency,complaint_type,descriptor,location_type,"
-    "incident_address,street_name,borough,latitude,longitude,status,resolution_description"
+    "incident_address,street_name,cross_street_1,intersection_street_1,intersection_street_2,borough,"
+    "latitude,longitude,status,resolution_description"
 )
 
 
@@ -133,7 +134,12 @@ def normalize_record(rec: dict[str, Any]) -> Report | None:
         f"{complaint}: {descriptor}" if descriptor else complaint,
         f"Location type: {location_type}" if location_type else "",
     )
-    address = str(rec.get("incident_address") or rec.get("street_name") or rec.get("address") or "").strip()
+    address = str(rec.get("incident_address") or rec.get("address") or "").strip()
+    if not address:
+        a, b = (str(rec.get(k) or "").strip() for k in ("intersection_street_1", "intersection_street_2"))
+        street = str(rec.get("street_name") or "").strip()
+        cross = str(rec.get("cross_street_1") or "").strip()
+        address = f"{a} & {b}" if a and b else (f"{street} & {cross}" if street and cross else street or a)
 
     closed = parse_ts(rec.get("closed_date"))
     resolution = rec.get("resolution_description")
@@ -156,7 +162,7 @@ def normalize_record(rec: dict[str, Any]) -> Report | None:
         text=text,
         complaint_type=complaint,
         descriptor=descriptor,
-        address=address.title() if address.isupper() else address,
+        address=address.title() if address.isupper() else address,  # "W 42 St & 5 Ave" style
         borough=str(rec.get("borough") or "").strip().title(),
         lat=lat_f,
         lon=lon_f,

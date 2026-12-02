@@ -112,6 +112,7 @@ def main() -> None:
             "generated_at": datetime.now(UTC).isoformat(),
             "llm": engine.llm.names or ["offline rules (no API key in this build)"],
             "network_tools": settings.enable_network_tools,
+            "tool_health": engine.tool_health(),
             "batches": len(batches),
             "reports": sum(len(b) for b in batches),
             "history_reports": len(engine.store.history),

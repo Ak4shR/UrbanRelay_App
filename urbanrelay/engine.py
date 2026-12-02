@@ -331,6 +331,15 @@ class Engine:
             await self._drive(run_id, Command(resume=decisions))
         return True
 
+    def tool_health(self) -> dict[str, Any]:
+        return {
+            "weather": self.tools.weather.health.as_dict(),
+            "critical_sites": {
+                **self.tools.sites.health.as_dict(),
+                "prefetched": self.tools.sites.prefetched,
+            },
+        }
+
     def pending(self) -> list[dict[str, Any]]:
         out = []
         for run in self.store.runs.values():
@@ -349,5 +358,6 @@ class Engine:
             "memory_items": len(self.memory),
             "runs": len(self.store.runs),
             "network_tools": self.settings.enable_network_tools,
+            "tool_health": self.tool_health(),
             "started_at": self.started_at.isoformat(),
         }

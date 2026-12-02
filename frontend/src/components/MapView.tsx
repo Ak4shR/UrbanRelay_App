@@ -13,6 +13,7 @@ import type { Crew } from "../types";
 const STYLE = "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json";
 const PULSE_MS = 2600;
 const P1_RING_MS = 1800;
+const ARC_MS = 14000;
 
 interface Props {
   state: State;
@@ -36,7 +37,7 @@ function overview(crews: Crew[]): MapViewState {
   const lons = crews.map((c) => c.lon);
   const lat = lats.length ? (Math.min(...lats) + Math.max(...lats)) / 2 : 40.72;
   const lon = lons.length ? (Math.min(...lons) + Math.max(...lons)) / 2 : -73.95;
-  return { latitude: lat, longitude: lon, zoom: 10.4, pitch: 52, bearing: -17, maxPitch: 75 };
+  return { latitude: lat - 0.02, longitude: lon + 0.02, zoom: 10.75, pitch: 55, bearing: -17, maxPitch: 75 };
 }
 
 function travelMs(order: OrderView): number {
@@ -46,13 +47,15 @@ function travelMs(order: OrderView): number {
 function heightOf(inc: IncidentView): number {
   const score = inc.assessment?.score;
   if (inc.status === "resolved") return 60;
-  return score == null ? 90 : 120 + score * 22;
+  return score == null ? 120 : 160 + score * 30;
 }
 
 function addBuildings(map: MaplibreMap) {
   try {
     if (map.getLayer("ur-buildings")) return;
-    const source = Object.keys(map.getStyle().sources ?? {}).find((s) => s === "carto") ?? "carto";
+    const sources = map.getStyle().sources ?? {};
+    const source = Object.keys(sources).find((k) => (sources[k] as { type?: string }).type === "vector");
+    if (!source) return;
     map.addLayer({
       id: "ur-buildings",
       type: "fill-extrusion",
@@ -145,9 +148,9 @@ export default function MapView({ state, selected, onSelect, follow, placing, on
       id: "reports",
       data: reports,
       getPosition: (r) => [r.lon as number, r.lat as number],
-      getRadius: 26,
-      radiusMinPixels: 2,
-      radiusMaxPixels: 6,
+      getRadius: 30,
+      radiusMinPixels: 2.5,
+      radiusMaxPixels: 7,
       getFillColor: (r) =>
         r.intake && !r.intake.valid ? [120, 120, 120, 90] : categoryRgb(r.intake?.category, r.incidentId ? 150 : 230),
       updateTriggers: { getFillColor: [state.reports] },
@@ -167,7 +170,7 @@ export default function MapView({ state, selected, onSelect, follow, placing, on
       id: "incidents",
       data: incidents,
       diskResolution: 6,
-      radius: 70,
+      radius: 115,
       extruded: true,
       pickable: true,
       elevationScale: 1,
@@ -200,7 +203,12 @@ export default function MapView({ state, selected, onSelect, follow, placing, on
     }),
     new ArcLayer<Trip>({
       id: "dispatch-arcs",
-      data: trips.filter((t) => t.order.status !== "completed"),
+      data: trips.filter(
+        (t) =>
+          t.order.status === "pending_approval" ||
+          (t.order.status !== "completed" &&
+            (t.order.level === "P1" || (t.order.committedAt != null && now - t.order.committedAt < ARC_MS))),
+      ),
       getSourcePosition: (t) => [t.crew.lon, t.crew.lat],
       getTargetPosition: (t) => [t.order.lon, t.order.lat],
       getSourceColor: (t) => rgb(t.order.status === "pending_approval" ? ATTENTION : "#eceae4", 120),
@@ -209,6 +217,7 @@ export default function MapView({ state, selected, onSelect, follow, placing, on
       getWidth: (t) => (t.order.level === "P1" ? 3 : 1.6),
       widthUnits: "pixels",
       updateTriggers: { getSourceColor: [state.orders], getTargetColor: [state.orders] },
+      transitions: { getWidth: 300 },
     }),
     new ScatterplotLayer<Crew>({
       id: "depots",
