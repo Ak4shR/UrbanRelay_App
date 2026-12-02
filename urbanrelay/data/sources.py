@@ -61,39 +61,73 @@ def parse_ts(value: Any) -> datetime | None:
     return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
+# Closure texts are matched in order. "repaired" means the agency confirmed a real fault and fixed it or
+# ordered the fix (repair, work order, corrective action, summons); "not_found" means no actionable fault
+# (not found, or the asset meets standards). Phrases come from the agencies' actual resolution texts.
 _OUTCOME_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("duplicate", ("duplicate",)),
     (
         "not_found",
         (
             "not found",
-            "was not found",
             "could not find",
+            "did not find",
+            "unable to find",
             "no evidence",
             "did not observe",
             "no violation",
-            "nothing was found",
-            "unable to find",
-            "condition was not found",
+            "meets its standards",
+            "meets resurfacing standards",
+            "in compliance",
+            "not hazardous",
+            "no work is necessary",
+            "no action is necessary",
+            "no further action",
         ),
     ),
     (
         "repaired",
         (
             "repaired",
+            "performed the work",
+            "corrected the condition",
             "fixed",
-            "corrected",
-            "resolved the",
             "restored",
             "replaced",
             "made safe",
             "completed the work",
             "removed the",
-            "cleaned",
-            "has been addressed",
+            "entered into the maintenance system",
+            "corrective action repair",
+            "issued a summons",
+            "created a work order",
+            "requires general maintenance",
+            "has requested the department of environmental protection",
         ),
     ),
-    ("referred", ("referred", "forwarded", "another agency", "jurisdiction", "private property")),
+    (
+        "referred",
+        (
+            "referred",
+            "forwarded",
+            "another agency",
+            "jurisdiction",
+            "property owner",
+            "work done by owner",
+            "re-assignment",
+            "private property",
+        ),
+    ),
+    (
+        "open",
+        (
+            "status for this request is available",
+            "will inspect",
+            "will visit",
+            "will determine",
+            "has been scheduled",
+        ),
+    ),
 )
 
 

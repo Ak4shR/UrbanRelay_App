@@ -30,7 +30,7 @@ jobs:
       - name: Fetch snapshot
         env:
           SOCRATA_APP_TOKEN: ${{ secrets.SOCRATA_APP_TOKEN }}
-        run: python scripts/fetch_snapshot.py --days-ago 10 --span-days 3 --limit 2500
+        run: python scripts/fetch_snapshot.py --days-ago 21 --span-days 3 --limit 3000
       - name: Evaluate
         env:
           # LLM keys are only used when the repository variable EVAL_USE_LLM is "true".

@@ -216,11 +216,12 @@ def to_markdown(report: dict[str, Any]) -> str:
             "↑",
         ),
         (
-            "Wasted dispatch rate (dup / not found)",
+            "Wasted dispatch rate (no fault, duplicate or not the city's job)",
             s.get("wasted_dispatch_rate"),
             b.get("wasted_dispatch_rate"),
             "↓",
         ),
+        ("Reports merged as duplicates", s.get("merged_reports"), b.get("merged_reports"), ""),
         (
             "Actionability AUC (score vs. repaired)",
             s.get("actionability_auc"),
@@ -237,8 +238,8 @@ def to_markdown(report: dict[str, Any]) -> str:
     lines = [
         "# UrbanRelay evaluation",
         "",
-        f"Generated {report['generated_at']} · {report['data']['reports_evaluated']} real reports in "
-        f"{report['data']['batches']} batches · LLM: {', '.join(report['llm']['providers'])}",
+        f"Generated {report['generated_at'][:16].replace('T', ' ')} UTC from {report['data']['reports_evaluated']} "
+        f"real reports in {report['data']['batches']} batches. Model: {', '.join(report['llm']['providers'])}.",
         "",
         f"| Metric | Multi-agent system | {report['baseline']['name']} | Better |",
         "|---|---|---|---|",
@@ -259,8 +260,17 @@ def to_markdown(report: dict[str, Any]) -> str:
         lines.append(f"Judge {sj.get('status')}: {sj.get('reason', '')}")
     lines += [
         "",
-        f"Critic revisions: {report['system']['critic_revisions']} · mean batch latency "
-        f"{report['system']['latency_s']['mean_per_batch']} s",
+        f"Critic revisions: {report['system']['critic_revisions']}. Mean batch latency "
+        f"{report['system']['latency_s']['mean_per_batch']} s.",
+        "",
+        *(
+            [
+                f"Duplicate detection: {s['duplicate_detection']['note']} ({s['duplicate_detection']['support']} labelled)."
+            ]
+            if s["duplicate_detection"].get("note")
+            else []
+        ),
+        "Dispatch precision and waste only count dispatches whose real outcome is known.",
         "",
         "Ground truth comes from each request's closure record (responding agency, resolution text and "
         "time to close). Time-to-close is a proxy for how urgently the city treated a fault.",

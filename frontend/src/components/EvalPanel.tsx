@@ -3,7 +3,9 @@ import { useEffect, useState } from "react";
 interface Metrics {
   reports?: number;
   routing_accuracy?: number | null;
-  duplicate_detection?: { precision: number | null; recall: number | null; f1: number | null; support: number };
+  duplicate_detection?: { precision: number | null; recall: number | null; f1: number | null; support: number; note?: string };
+  merged_reports?: number;
+  dispatches_with_known_outcome?: number;
   crew_dispatches?: number;
   dispatch_precision?: number | null;
   wasted_dispatch_rate?: number | null;
@@ -36,7 +38,7 @@ const BASE = "#c98a55";
 const ROWS: { key: string; label: string; better: "higher" | "lower"; get: (m: Metrics) => number | null | undefined }[] = [
   { key: "dup", label: "Duplicate reports caught (F1)", better: "higher", get: (m) => m.duplicate_detection?.f1 },
   { key: "prec", label: "Dispatches that led to a repair", better: "higher", get: (m) => m.dispatch_precision },
-  { key: "waste", label: "Dispatches wasted on duplicates or no fault", better: "lower", get: (m) => m.wasted_dispatch_rate },
+  { key: "waste", label: "Dispatches wasted: no fault, duplicate or not the city's job", better: "lower", get: (m) => m.wasted_dispatch_rate },
   { key: "auc", label: "Urgency score separates real faults (AUC)", better: "higher", get: (m) => m.actionability_auc },
   { key: "route", label: "Routed to the right department", better: "higher", get: (m) => m.routing_accuracy },
 ];
@@ -92,7 +94,7 @@ export default function EvalPanel({ url }: { url: string }) {
         </span>
       </div>
       <dl className="evrows">
-        {ROWS.map((row) => (
+        {ROWS.filter((row) => row.get(s) != null || row.get(b) != null).map((row) => (
           <div key={row.key} className="evrow">
             <dt>
               {row.label}
@@ -116,6 +118,11 @@ export default function EvalPanel({ url }: { url: string }) {
         </thead>
         <tbody>
           <tr>
+            <th scope="row">Reports merged as duplicates</th>
+            <td>{s.merged_reports ?? "n/a"}</td>
+            <td>{b.merged_reports ?? "n/a"}</td>
+          </tr>
+          <tr>
             <th scope="row">Crew dispatches</th>
             <td>{s.crew_dispatches ?? "n/a"}</td>
             <td>{b.crew_dispatches ?? "n/a"}</td>
@@ -138,7 +145,9 @@ export default function EvalPanel({ url }: { url: string }) {
         </tbody>
       </table>
       <p className="eval__foot">
-        Model: {report.llm.providers.join(", ")}. Generated {new Date(report.generated_at).toLocaleDateString()}.
+        Model: {report.llm.providers.join(", ")}. Generated {new Date(report.generated_at).toLocaleDateString()}. Dispatch
+        measures count only requests whose real outcome is known.
+        {s.duplicate_detection?.note && ` Duplicate accuracy is not scored: the ${s.duplicate_detection.note}.`}
         {report.system.judge.status !== "ok" && ` LLM-as-judge needs an API key: ${report.system.judge.reason ?? ""}.`}
       </p>
     </div>

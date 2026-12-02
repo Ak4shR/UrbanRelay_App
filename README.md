@@ -59,7 +59,7 @@ precedent, for example "reports like this at this spot were usually not found on
 Reports come from a public Open311-style service-request feed via the Socrata API. The default is the
 [NYC Open Data 311 dataset](https://data.cityofnewyork.us/Social-Services/311-Service-Requests-from-2010-to-Present/erm2-nwe9),
 filtered to infrastructure faults. A weekly GitHub Action refreshes the bundled snapshot (requests from
-about 10 days ago, so most are already closed).
+about three weeks ago, so most are already closed).
 
 Each request's closure record (responding agency, resolution text, time to close) is the **ground truth**.
 It is kept apart from the report and never shown to the agents. Crew rosters and depots are simulated.

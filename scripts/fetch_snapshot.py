@@ -1,6 +1,6 @@
 """Fetch a snapshot of real infrastructure service requests into the package data folder.
 
-The window defaults to 10-13 days ago so most requests are already closed: the closure records
+The window defaults to 21-24 days ago so most requests are already closed: the closure records
 (agency, resolution, time to close) are the ground truth for evaluation.
 
     python scripts/fetch_snapshot.py --days-ago 10 --span-days 3 --limit 2500
@@ -22,9 +22,9 @@ OUT = Path(__file__).resolve().parents[1] / "urbanrelay" / "data" / "snapshot.js
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--days-ago", type=float, default=10)
+    p.add_argument("--days-ago", type=float, default=21)
     p.add_argument("--span-days", type=float, default=3)
-    p.add_argument("--limit", type=int, default=2500)
+    p.add_argument("--limit", type=int, default=3000)
     p.add_argument("--out", default=str(OUT))
     args = p.parse_args()
 

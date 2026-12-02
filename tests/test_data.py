@@ -53,6 +53,16 @@ def test_address_title_cased(reports):
         ("This complaint was referred to another agency.", "Closed", "referred"),
         (None, "Open", "open"),
         ("Something unusual happened.", "Closed", "other"),
+        (
+            "found that the condition meets its standards and/or there is a valid permit",
+            "Closed",
+            "not_found",
+        ),
+        ("issued a Corrective Action Repair (CAR) to the contractor", "Closed", "repaired"),
+        ("NYC Parks created a work order for the tree condition.", "Closed", "repaired"),
+        ("Property owners must maintain, repair, and install the sidewalks", "Closed", "referred"),
+        ("Service Request status for this request is available on the website.", "Closed", "open"),
+        ("could not find the problem. It you would like to pursue the complaint", "Closed", "not_found"),
     ],
 )
 def test_classify_outcome(text, status, expected):

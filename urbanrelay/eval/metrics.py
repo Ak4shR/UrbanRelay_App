@@ -13,6 +13,10 @@ from sklearn.metrics import roc_auc_score
 
 from urbanrelay.models import CATEGORY_DEPARTMENT
 
+MIN_DUP_LABELS = 5
+# Outcomes that say whether sending a crew was worthwhile. "referred" = owner's or another body's job.
+LABELLED = {"repaired", "not_found", "duplicate", "referred"}
+
 
 @dataclass
 class ReportDecision:
@@ -53,10 +57,21 @@ def compute_metrics(decisions: list[ReportDecision]) -> dict[str, Any]:
         else None
     )
     dup = prf([d.duplicate for d in decisions], [d.truth_outcome == "duplicate" for d in decisions])
+    if dup["support"] < MIN_DUP_LABELS:
+        # Many agencies never close requests as "duplicate"; precision against ~0 labels is meaningless.
+        dup = {
+            "precision": None,
+            "recall": None,
+            "f1": None,
+            "support": dup["support"],
+            "note": "source labels too few duplicates to score",
+        }
 
     dispatches = [d for d in decisions if d.dispatched]
-    useful = [d for d in dispatches if d.truth_outcome == "repaired"]
-    wasted = [d for d in dispatches if d.truth_outcome in {"duplicate", "not_found"}]
+    # Only dispatches whose real outcome is known count: still-open requests are neither right nor wrong.
+    judged = [d for d in dispatches if d.truth_outcome in LABELLED]
+    useful = [d for d in judged if d.truth_outcome == "repaired"]
+    wasted = [d for d in judged if d.truth_outcome != "repaired"]
 
     # A report merged as a duplicate makes no separate claim on a crew, so its effective score is 0.
     def eff(d: ReportDecision) -> float:
@@ -76,8 +91,10 @@ def compute_metrics(decisions: list[ReportDecision]) -> dict[str, Any]:
         "routing_accuracy": _safe(routing),
         "duplicate_detection": dup,
         "crew_dispatches": len(dispatches),
-        "dispatch_precision": _safe(len(useful) / len(dispatches)) if dispatches else None,
-        "wasted_dispatch_rate": _safe(len(wasted) / len(dispatches)) if dispatches else None,
+        "merged_reports": sum(1 for d in decisions if d.duplicate),
+        "dispatches_with_known_outcome": len(judged),
+        "dispatch_precision": _safe(len(useful) / len(judged)) if judged else None,
+        "wasted_dispatch_rate": _safe(len(wasted) / len(judged)) if judged else None,
         "actionability_auc": _safe(auc),
         "urgency_spearman": _safe(rho),
         "score_mean": _safe(float(np.mean([d.score for d in decisions]))),
