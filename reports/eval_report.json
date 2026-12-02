@@ -1,0 +1,77 @@
+{
+  "generated_at": "2026-12-02T00:43:45.550904+00:00",
+  "data": {
+    "reports_evaluated": 450,
+    "batches": 30,
+    "batch_size": 15,
+    "history_reports": 785,
+    "window": [
+      "2026-11-20T09:32:00+00:00",
+      "2026-11-20T23:11:00+00:00"
+    ],
+    "truth_outcomes": {
+      "open": 190,
+      "other": 199,
+      "referred": 29,
+      "not_found": 16,
+      "repaired": 16
+    }
+  },
+  "llm": {
+    "providers": [
+      "offline rules"
+    ],
+    "stats": {}
+  },
+  "system": {
+    "metrics": {
+      "reports": 450,
+      "routing_accuracy": 1.0,
+      "duplicate_detection": {
+        "precision": 0.0,
+        "recall": null,
+        "f1": null,
+        "support": 0
+      },
+      "crew_dispatches": 405,
+      "dispatch_precision": 0.0395,
+      "wasted_dispatch_rate": 0.0321,
+      "actionability_auc": 0.4648,
+      "urgency_spearman": 0.0102,
+      "score_mean": 30.1229
+    },
+    "latency_s": {
+      "mean_per_batch": 0.976,
+      "max_per_batch": 25.077
+    },
+    "critic_revisions": 14,
+    "judge": {
+      "status": "skipped",
+      "reason": "no LLM API key configured"
+    }
+  },
+  "baseline": {
+    "name": "rules-only single pass",
+    "served_by": "rules-single-pass",
+    "metrics": {
+      "reports": 450,
+      "routing_accuracy": 1.0,
+      "duplicate_detection": {
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "support": 0
+      },
+      "crew_dispatches": 450,
+      "dispatch_precision": 0.0356,
+      "wasted_dispatch_rate": 0.0356,
+      "actionability_auc": 0.4102,
+      "urgency_spearman": -0.3081,
+      "score_mean": 28.6711
+    },
+    "judge": {
+      "status": "skipped",
+      "reason": "no LLM API key configured"
+    }
+  }
+}
