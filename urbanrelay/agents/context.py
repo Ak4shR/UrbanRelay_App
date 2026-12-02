@@ -107,7 +107,7 @@ def default_args(tool: str, inc: Incident) -> dict[str, Any]:
         "get_weather": {**base, "at_time": inc.last_seen.isoformat()},
         "find_critical_sites": {**base, "radius_m": 200},
         "get_location_history": {**base, "radius_m": 60, "days": 90, "before": inc.first_seen.isoformat()},
-        "recall_similar_cases": {"description": inc.summary, "category": inc.category, "k": 3},
+        "recall_similar_cases": {"description": inc.summary, "category": inc.category, "k": 5},
         "count_open_incidents_nearby": {**base, "radius_m": 400},
     }[tool]
 

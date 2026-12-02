@@ -37,6 +37,7 @@ CATEGORY_BASE = {
     "sidewalk_curb": 20,
     "other": 18,
 }
+PRECEDENT_OUTCOMES = {"repaired", "not_found", "duplicate", "referred"}
 SENSITIVE_SITES = {"school", "kindergarten", "hospital", "clinic", "nursing_home"}
 
 
@@ -74,10 +75,18 @@ def rule_score(inc: Incident, ctx: Context | None) -> tuple[float, list[str]]:
         if ctx.repeat_requests >= 2:
             score += min(10, 3 * ctx.repeat_requests)
             factors.append(f"repeat location ({ctx.repeat_requests} prior requests)")
-        resolved_cases = [c for c in ctx.similar_cases if c.outcome in {"not_found", "duplicate"}]
-        if ctx.similar_cases and len(resolved_cases) / len(ctx.similar_cases) >= 0.67:
-            score -= 6
-            factors.append("similar past reports often had no actionable fault")
+        # Precedent from vector memory: how similar, already-closed requests actually ended.
+        known = [c for c in ctx.similar_cases if c.outcome in PRECEDENT_OUTCOMES]
+        if len(known) >= 2:
+            real = sum(1 for c in known if c.outcome == "repaired") / len(known)
+            if real <= 0.34:
+                score -= 12
+                factors.append(
+                    f"precedent: only {round(real * 100)}% of similar past requests were real faults"
+                )
+            elif real >= 0.66:
+                score += 8
+                factors.append(f"precedent: {round(real * 100)}% of similar past requests needed a repair")
     return max(0.0, min(100.0, round(score, 1))), factors
 
 

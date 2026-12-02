@@ -180,6 +180,11 @@ class CriticalSitesService:
     """Schools, hospitals, clinics, care homes and fire stations near a point, from OpenStreetMap."""
 
     URL = "https://overpass-api.de/api/interpreter"
+    MIRRORS = (
+        "https://overpass-api.de/api/interpreter",
+        "https://overpass.kumi.systems/api/interpreter",
+        "https://overpass.private.coffee/api/interpreter",
+    )
     TILE_DEG = 0.02
     KINDS = "school|hospital|clinic|kindergarten|fire_station|nursing_home|college"
 
@@ -254,14 +259,19 @@ class CriticalSitesService:
             f'[out:json][timeout:90];nwr["amenity"~"^({self.KINDS})$"]({south:.5f},{west:.5f},{north:.5f},{east:.5f});'
             "out center tags;"
         )
-        try:
-            resp = self.session.post(self.URL, data={"data": query}, timeout=max(self.timeout, 100))
-            resp.raise_for_status()
-            elements = resp.json().get("elements", [])
-            self.health.record()
-        except (requests.RequestException, ValueError) as exc:
-            log.info("overpass prefetch failed: %s", exc)
-            self.health.record(exc)
+        elements = None
+        for url in self.MIRRORS:  # public instances are often overloaded; try the mirrors in turn
+            try:
+                resp = self.session.post(url, data={"data": query}, timeout=max(self.timeout, 100))
+                resp.raise_for_status()
+                elements = resp.json().get("elements", [])
+                self.health.record()
+                self.URL = url  # stick with the instance that answered
+                break
+            except (requests.RequestException, ValueError) as exc:
+                log.info("overpass prefetch failed on %s: %s", url, exc)
+                self.health.record(exc)
+        if elements is None:
             self.prefetched = -1
             return -1
         tiles: dict[tuple[int, int], list[dict[str, Any]]] = {}
