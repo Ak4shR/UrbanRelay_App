@@ -99,11 +99,11 @@ class GroqProvider:
         except requests.RequestException as exc:
             raise LLMError(f"groq request failed: {exc}") from exc
         if resp.status_code != 200:
-            raise LLMError(f"groq HTTP {resp.status_code}: {resp.text[:300]}")
+            raise LLMError(f"groq HTTP {resp.status_code}: {resp.text[:800]}")
         try:
             message = resp.json()["choices"][0]["message"]
         except (ValueError, KeyError, IndexError) as exc:
-            raise LLMError(f"groq returned no choice: {resp.text[:300]}") from exc
+            raise LLMError(f"groq returned no choice: {resp.text[:800]}") from exc
         calls: list[ToolRequest] = []
         for tc in message.get("tool_calls") or []:
             fn = tc.get("function", {})

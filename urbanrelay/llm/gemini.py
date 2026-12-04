@@ -40,8 +40,28 @@ class GeminiProvider:
     @staticmethod
     def _contents(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
         contents: list[dict[str, Any]] = []
+        # Tool calls made by another provider carry no thoughtSignature, which Gemini 3 rejects.
+        # Replay those turns (and their tool results) as plain text instead of function parts.
+        foreign_calls: set[str] = set()
         for msg in messages:
             role = msg["role"]
+            raw = msg.get("raw")
+            if role == "assistant" and msg.get("tool_calls") and not (
+                isinstance(raw, dict) and raw.get("_provider") == "gemini"
+            ):
+                lines = [msg["content"]] if msg.get("content") else []
+                for call in msg["tool_calls"]:
+                    foreign_calls.add(str(call.get("id")))
+                    lines.append(f"[called tool {call['name']} with {json.dumps(call.get('args', {}))}]")
+                contents.append({"role": "model", "parts": [{"text": "\n".join(lines)}]})
+                continue
+            if role == "tool" and str(msg.get("tool_call_id")) in foreign_calls:
+                text = f"[result of {msg['name']}]: {msg.get('content', '')}"
+                if contents and contents[-1]["role"] == "user" and "text" in contents[-1]["parts"][0]:
+                    contents[-1]["parts"].append({"text": text})
+                else:
+                    contents.append({"role": "user", "parts": [{"text": text}]})
+                continue
             if role == "user":
                 contents.append({"role": "user", "parts": [{"text": msg.get("content") or " "}]})
             elif role == "assistant":
@@ -113,7 +133,7 @@ class GeminiProvider:
         except requests.RequestException as exc:
             raise LLMError(f"gemini request failed: {exc}") from exc
         if resp.status_code != 200:
-            raise LLMError(f"gemini HTTP {resp.status_code}: {resp.text[:300]}")
+            raise LLMError(f"gemini HTTP {resp.status_code}: {resp.text[:800]}")
         try:
             data = resp.json()
             candidate = data["candidates"][0]

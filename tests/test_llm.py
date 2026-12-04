@@ -211,3 +211,30 @@ def test_providers_require_keys():
         GeminiProvider("")
     with pytest.raises(ValueError):
         GroqProvider("")
+
+
+def test_router_waits_and_retries_once_when_rate_limited():
+    waits: list[float] = []
+    p = FakeProvider(
+        "groq",
+        [LLMError("groq HTTP 429: Rate limit reached. Please try again in 12.5s."), '{"items": []}'],
+    )
+    router = LLMRouter([p], sleep=waits.append)
+    out, served = router.structured("s", "p", Wrapper)
+    assert served == "groq" and out.items == []
+    assert waits and 13 <= waits[0] <= 14
+    assert router.snapshot()["groq"]["failures"] == 0
+
+
+def test_gemini_replays_other_providers_tool_calls_as_text():
+    messages = [
+        {"role": "user", "content": "Incident"},
+        {"role": "assistant", "content": "", "raw": None,
+         "tool_calls": [{"id": "call_1", "name": "get_weather", "args": {"lat": 1}}]},
+        {"role": "tool", "tool_call_id": "call_1", "name": "get_weather", "content": "{\"rain\": 0}"},
+    ]
+    contents = GeminiProvider._contents(messages)
+    parts = [part for c in contents for part in c["parts"]]
+    assert all("functionCall" not in part and "functionResponse" not in part for part in parts)
+    assert "get_weather" in contents[1]["parts"][0]["text"]
+    assert contents[2]["role"] == "user" and "rain" in contents[2]["parts"][0]["text"]

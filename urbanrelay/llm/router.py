@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -37,6 +38,25 @@ class ProviderStats:
         }
 
 
+_WAIT_PATTERNS = (
+    re.compile(r"try again in (?:(\d+)m)?([\d.]+)s", re.I),
+    re.compile(r'"retryDelay":\s*"([\d.]+)s"'),
+)
+
+
+def _retry_after(message: str) -> float | None:
+    """Seconds to wait if ``message`` is a rate-limit error that says when to retry (capped)."""
+    if "429" not in message and "rate limit" not in message.lower():
+        return None
+    m = _WAIT_PATTERNS[0].search(message)
+    if m:
+        return min(float(m.group(1) or 0) * 60 + float(m.group(2)) + 1, 65.0)
+    m = _WAIT_PATTERNS[1].search(message)
+    if m:
+        return min(float(m.group(1)) + 1, 65.0)
+    return 20.0
+
+
 @dataclass
 class LLMRouter:
     """Tries providers in order. A provider that fails 3 times in a row is skipped for a cool-down."""
@@ -45,6 +65,7 @@ class LLMRouter:
     breaker_threshold: int = 3
     breaker_cooldown_s: float = 60.0
     clock: Callable[[], float] = time.time
+    sleep: Callable[[float], None] = time.sleep
     stats: dict[str, ProviderStats] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -71,7 +92,17 @@ class LLMRouter:
                 continue
             start = self.clock()
             try:
-                result = fn(provider)
+                try:
+                    result = fn(provider)
+                except LLMError as exc:
+                    wait = _retry_after(str(exc))
+                    if wait is None:
+                        raise
+                    # The provider asked us to slow down: honour its wait once, then retry.
+                    log.info("LLM provider %s rate-limited; waiting %.0fs", provider.name, wait)
+                    self.sleep(wait)
+                    start = self.clock()
+                    result = fn(provider)
             except (LLMError, ValidationError, ValueError, KeyError, TypeError) as exc:
                 with self._lock:
                     st.calls += 1
