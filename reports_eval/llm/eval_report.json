@@ -1,0 +1,101 @@
+{
+  "generated_at": "2026-12-04T23:37:09.374548+00:00",
+  "data": {
+    "reports_evaluated": 600,
+    "batches": 40,
+    "batch_size": 15,
+    "history_reports": 2227,
+    "window": [
+      "2026-11-04T08:55:00+00:00",
+      "2026-11-04T19:57:44+00:00"
+    ],
+    "truth_outcomes": {
+      "open": 296,
+      "referred": 81,
+      "repaired": 114,
+      "not_found": 80,
+      "other": 27,
+      "duplicate": 2
+    }
+  },
+  "llm": {
+    "providers": [
+      "gemini:gemini-3.8-flash",
+      "groq:qwen/qwen3.8-27b"
+    ],
+    "stats": {
+      "gemini:gemini-3.8-flash": {
+        "calls": 6,
+        "failures": 4,
+        "avg_ms": 7000.9,
+        "circuit_open": true,
+        "last_error": "gemini HTTP 400: {\n  \"error\": {\n    \"code\": 400,\n    \"message\": \"Function call is missing a thought_signature in functionCall parts. This is required for tools to work correctly, and missing thought_signature may lead to degraded model performance. Additional data, function call `default_api:get_wea"
+      },
+      "groq:qwen/qwen3.8-27b": {
+        "calls": 9,
+        "failures": 4,
+        "avg_ms": 881.2,
+        "circuit_open": true,
+        "last_error": "groq HTTP 429: {\"error\":{\"message\":\"Rate limit reached for model `qwen/qwen3.8-27b` in organization `org_01m91nmvm0ebsrwhfsqtdyekr4` service tier `on_demand` on input tokens per minute (ITPM): Limit 7000, Used 5148, Requested 6099. Please try again in 36.402857142s. Need more tokens? Upgrade to Dev "
+      }
+    }
+  },
+  "system": {
+    "metrics": {
+      "reports": 600,
+      "routing_accuracy": 1.0,
+      "duplicate_detection": {
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "support": 2,
+        "note": "source labels too few duplicates to score"
+      },
+      "crew_dispatches": 513,
+      "merged_reports": 30,
+      "dispatches_with_known_outcome": 223,
+      "dispatch_precision": 0.4036,
+      "wasted_dispatch_rate": 0.5964,
+      "actionability_auc": 0.5909,
+      "urgency_spearman": -0.2997,
+      "score_mean": 31.9888
+    },
+    "latency_s": {
+      "mean_per_batch": 1.883,
+      "max_per_batch": 66.382
+    },
+    "critic_revisions": 17,
+    "judge": {
+      "status": "failed",
+      "reason": "gemini:gemini-3.8-flash: circuit open; groq:qwen/qwen3.8-27b: circuit open",
+      "graded": 0
+    }
+  },
+  "baseline": {
+    "name": "LLM-only single pass",
+    "served_by": "rules-single-pass (LLM failed)",
+    "metrics": {
+      "reports": 600,
+      "routing_accuracy": 1.0,
+      "duplicate_detection": {
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "support": 2,
+        "note": "source labels too few duplicates to score"
+      },
+      "crew_dispatches": 600,
+      "merged_reports": 0,
+      "dispatches_with_known_outcome": 277,
+      "dispatch_precision": 0.4116,
+      "wasted_dispatch_rate": 0.5884,
+      "actionability_auc": 0.6433,
+      "urgency_spearman": -0.3564,
+      "score_mean": 29.7667
+    },
+    "judge": {
+      "status": "skipped",
+      "reason": "nothing to grade"
+    }
+  }
+}
