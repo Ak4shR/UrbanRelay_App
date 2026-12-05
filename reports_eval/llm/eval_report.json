@@ -1,20 +1,20 @@
 {
-  "generated_at": "2026-12-04T23:37:09.374548+00:00",
+  "generated_at": "2026-12-05T00:00:45.212238+00:00",
   "data": {
-    "reports_evaluated": 600,
-    "batches": 40,
+    "reports_evaluated": 300,
+    "batches": 20,
     "batch_size": 15,
     "history_reports": 2227,
     "window": [
-      "2026-11-04T08:55:00+00:00",
-      "2026-11-04T19:57:44+00:00"
+      "2026-11-04T08:55:15+00:00",
+      "2026-11-04T14:06:31+00:00"
     ],
     "truth_outcomes": {
-      "open": 296,
-      "referred": 81,
-      "repaired": 114,
-      "not_found": 80,
-      "other": 27,
+      "referred": 48,
+      "open": 130,
+      "repaired": 57,
+      "not_found": 49,
+      "other": 14,
       "duplicate": 2
     }
   },
@@ -25,24 +25,24 @@
     ],
     "stats": {
       "gemini:gemini-3.8-flash": {
-        "calls": 6,
-        "failures": 4,
-        "avg_ms": 7000.9,
+        "calls": 23,
+        "failures": 12,
+        "avg_ms": 10567.8,
         "circuit_open": true,
-        "last_error": "gemini HTTP 400: {\n  \"error\": {\n    \"code\": 400,\n    \"message\": \"Function call is missing a thought_signature in functionCall parts. This is required for tools to work correctly, and missing thought_signature may lead to degraded model performance. Additional data, function call `default_api:get_wea"
+        "last_error": "gemini HTTP 429: {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. "
       },
       "groq:qwen/qwen3.8-27b": {
-        "calls": 9,
-        "failures": 4,
-        "avg_ms": 881.2,
+        "calls": 45,
+        "failures": 13,
+        "avg_ms": 668.1,
         "circuit_open": true,
-        "last_error": "groq HTTP 429: {\"error\":{\"message\":\"Rate limit reached for model `qwen/qwen3.8-27b` in organization `org_01m91nmvm0ebsrwhfsqtdyekr4` service tier `on_demand` on input tokens per minute (ITPM): Limit 7000, Used 5148, Requested 6099. Please try again in 36.402857142s. Need more tokens? Upgrade to Dev "
+        "last_error": "groq HTTP 429: {\"error\":{\"message\":\"Request too large for model `qwen/qwen3.8-27b` in organization `org_01m91nmvm0ebsrwhfsqtdyekr4` service tier `on_demand` on output tokens per minute (OTPM): Limit 1000, Requested 1152. The request's expected output tokens exceed the enforced limit; reduce max_toke"
       }
     }
   },
   "system": {
     "metrics": {
-      "reports": 600,
+      "reports": 300,
       "routing_accuracy": 1.0,
       "duplicate_detection": {
         "precision": null,
@@ -51,20 +51,20 @@
         "support": 2,
         "note": "source labels too few duplicates to score"
       },
-      "crew_dispatches": 513,
-      "merged_reports": 30,
-      "dispatches_with_known_outcome": 223,
-      "dispatch_precision": 0.4036,
-      "wasted_dispatch_rate": 0.5964,
-      "actionability_auc": 0.5909,
-      "urgency_spearman": -0.2997,
-      "score_mean": 31.9888
+      "crew_dispatches": 191,
+      "merged_reports": 18,
+      "dispatches_with_known_outcome": 83,
+      "dispatch_precision": 0.3614,
+      "wasted_dispatch_rate": 0.6386,
+      "actionability_auc": 0.6065,
+      "urgency_spearman": -0.1503,
+      "score_mean": 33.3433
     },
     "latency_s": {
-      "mean_per_batch": 1.883,
-      "max_per_batch": 66.382
+      "mean_per_batch": 51.083,
+      "max_per_batch": 465.923
     },
-    "critic_revisions": 17,
+    "critic_revisions": 9,
     "judge": {
       "status": "failed",
       "reason": "gemini:gemini-3.8-flash: circuit open; groq:qwen/qwen3.8-27b: circuit open",
@@ -75,7 +75,7 @@
     "name": "LLM-only single pass",
     "served_by": "rules-single-pass (LLM failed)",
     "metrics": {
-      "reports": 600,
+      "reports": 300,
       "routing_accuracy": 1.0,
       "duplicate_detection": {
         "precision": null,
@@ -84,14 +84,14 @@
         "support": 2,
         "note": "source labels too few duplicates to score"
       },
-      "crew_dispatches": 600,
+      "crew_dispatches": 300,
       "merged_reports": 0,
-      "dispatches_with_known_outcome": 277,
-      "dispatch_precision": 0.4116,
-      "wasted_dispatch_rate": 0.5884,
-      "actionability_auc": 0.6433,
-      "urgency_spearman": -0.3564,
-      "score_mean": 29.7667
+      "dispatches_with_known_outcome": 156,
+      "dispatch_precision": 0.3654,
+      "wasted_dispatch_rate": 0.6346,
+      "actionability_auc": 0.676,
+      "urgency_spearman": -0.286,
+      "score_mean": 29.9267
     },
     "judge": {
       "status": "skipped",
