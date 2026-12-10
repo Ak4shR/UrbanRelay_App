@@ -6,6 +6,8 @@ import type { Category } from "../types";
 
 const REPO = "https://github.com/Ak4shR/UrbanRelay_App";
 
+export type SiteView = "try" | "watch";
+
 export function TopBar({
   stats,
   mode,
@@ -13,6 +15,8 @@ export function TopBar({
   follow,
   onFollow,
   onOverview,
+  view,
+  onView,
 }: {
   stats: Stats;
   mode: "demo" | "live";
@@ -20,6 +24,8 @@ export function TopBar({
   follow: boolean;
   onFollow: (v: boolean) => void;
   onOverview: () => void;
+  view?: SiteView;
+  onView?: (v: SiteView) => void;
 }) {
   const figures: [string, number, string?][] = [
     ["reports in", stats.reports],
@@ -50,10 +56,21 @@ export function TopBar({
         ))}
       </dl>
       <div className="top__tools">
-        <span className={`mode mode--${mode}`} title={modeDetail}>
-          <span className="mode__dot" aria-hidden />
-          {mode === "live" ? "Live" : "Recorded run"}
-        </span>
+        {view && onView ? (
+          <div className="seg seg--view" role="radiogroup" aria-label="What to do">
+            <button role="radio" aria-checked={view === "try"} className={view === "try" ? "on" : ""} onClick={() => onView("try")} title={modeDetail}>
+              Try it yourself
+            </button>
+            <button role="radio" aria-checked={view === "watch"} className={view === "watch" ? "on" : ""} onClick={() => onView("watch")}>
+              Watch a recorded run
+            </button>
+          </div>
+        ) : (
+          <span className={`mode mode--${mode}`} title={modeDetail}>
+            <span className="mode__dot" aria-hidden />
+            {mode === "live" ? "Live" : "Recorded run"}
+          </span>
+        )}
         <button
           className={`iconbtn ${follow ? "iconbtn--on" : ""}`}
           aria-pressed={follow}
@@ -134,6 +151,52 @@ export function ReplayControls({
   );
 }
 
+export function TryControls({
+  composing,
+  onReport,
+  speed,
+  onSpeed,
+  cityFeed,
+  onCityFeed,
+  autoApprove,
+  onAutoApprove,
+  status,
+}: {
+  composing: boolean;
+  onReport: () => void;
+  speed: number;
+  onSpeed: (v: number) => void;
+  cityFeed: boolean;
+  onCityFeed: (v: boolean) => void;
+  autoApprove: boolean;
+  onAutoApprove: (v: boolean) => void;
+  status: string;
+}) {
+  return (
+    <div className="controls" role="group" aria-label="Simulation controls">
+      <button className={`btn ${composing ? "" : "btn--attention"}`} onClick={onReport} aria-pressed={composing}>
+        <MapPinPlus size={16} aria-hidden /> {composing ? "Close report form" : "Report a fault"}
+      </button>
+      <div className="seg seg--compact" role="radiogroup" aria-label="Simulation speed">
+        {[1, 2, 4].map((s) => (
+          <button key={s} role="radio" aria-checked={speed === s} className={speed === s ? "on" : ""} onClick={() => onSpeed(s)}>
+            {s}×
+          </button>
+        ))}
+      </div>
+      <label className="toggle" title="Stream real service requests from the city in the background">
+        <input type="checkbox" checked={cityFeed} onChange={(e) => onCityFeed(e.target.checked)} />
+        <span>City activity</span>
+      </label>
+      <label className="toggle" title="Approve urgent dispatches automatically instead of waiting for you">
+        <input type="checkbox" checked={autoApprove} onChange={(e) => onAutoApprove(e.target.checked)} />
+        <span>Auto-approve</span>
+      </label>
+      <span className="controls__label">{status}</span>
+    </div>
+  );
+}
+
 export function LiveControls({
   connection,
   placing,
@@ -192,87 +255,5 @@ export function Legend() {
         </>
       )}
     </div>
-  );
-}
-
-export function ReportForm({
-  draft,
-  onCancel,
-  onSubmit,
-}: {
-  draft: { lat: number; lon: number };
-  onCancel: () => void;
-  onSubmit: (text: string, address: string) => Promise<void>;
-}) {
-  const [text, setText] = useState("");
-  const [address, setAddress] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [sent, setSent] = useState(false);
-  return (
-    <form
-      className="reportform"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        if (text.trim().length < 3) {
-          setError("Describe the fault in a few words.");
-          return;
-        }
-        setBusy(true);
-        setError(null);
-        try {
-          await onSubmit(text.trim(), address.trim());
-          setSent(true);
-        } catch (err) {
-          setError(err instanceof Error ? err.message : "The report was not sent.");
-        } finally {
-          setBusy(false);
-        }
-      }}
-    >
-      <h2>Report a fault</h2>
-      {sent ? (
-        <>
-          <p className="fine">Sent. Watch the agents pick it up in the pipeline and on the map.</p>
-          <button type="button" className="btn" onClick={onCancel}>
-            Close
-          </button>
-        </>
-      ) : (
-        <>
-          <p className="fine">
-            At {draft.lat.toFixed(5)}, {draft.lon.toFixed(5)}
-          </p>
-          <label>
-            What is wrong?
-            <textarea
-              value={text}
-              maxLength={600}
-              rows={3}
-              onChange={(e) => setText(e.target.value)}
-              placeholder="Traffic light dark at the junction, cars not stopping"
-              autoFocus
-            />
-          </label>
-          <label>
-            Street or landmark (optional)
-            <input value={address} maxLength={200} onChange={(e) => setAddress(e.target.value)} />
-          </label>
-          {error && (
-            <p className="error" role="alert">
-              {error}
-            </p>
-          )}
-          <div className="reportform__actions">
-            <button type="button" className="btn btn--ghost" onClick={onCancel}>
-              Cancel
-            </button>
-            <button type="submit" className="btn btn--attention" disabled={busy}>
-              {busy ? "Sending report" : "Send report"}
-            </button>
-          </div>
-        </>
-      )}
-    </form>
   );
 }

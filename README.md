@@ -7,7 +7,9 @@ public service requests. Five agents share state to validate them, merge duplica
 rank urgency and assign crews. A critic agent sends weak plans back for revision, and a human supervisor
 approves urgent dispatches. Everything is visible on a 3D map as it happens.
 
-**[Watch the live demo](https://ak4shr.github.io/UrbanRelay_App/)** (a recorded run over real requests, replayed in your browser)
+**[Try it yourself](https://ak4shr.github.io/UrbanRelay_App/)**: report a fault anywhere in New York, watch the
+agents classify, investigate and prioritise it, approve the dispatch as the supervisor, and follow your request
+until a crew repairs it. Or [watch a recorded run](https://ak4shr.github.io/UrbanRelay_App/#watch) over real requests.
 
 [![CI](https://github.com/Ak4shR/UrbanRelay_App/actions/workflows/ci.yml/badge.svg)](https://github.com/Ak4shR/UrbanRelay_App/actions/workflows/ci.yml)
 [![Demo site](https://github.com/Ak4shR/UrbanRelay_App/actions/workflows/pages.yml/badge.svg)](https://github.com/Ak4shR/UrbanRelay_App/actions/workflows/pages.yml)
@@ -53,6 +55,28 @@ precedent, for example "reports like this at this spot were usually not found on
 
 **Observability.** LangSmith traces every LangGraph run, agent and raw provider call when
 `LANGSMITH_TRACING=true`.
+
+## Try it yourself (no server needed)
+
+The demo site runs the same pipeline in your browser. `frontend/src/engine` is a TypeScript port of the
+agents' deterministic rules. It emits the same events as the Python service, so every panel works the same
+way against the browser engine, a recorded run or the live API.
+
+- **Report a fault:** drop a pin or search an address, describe the problem, and see the intake agent's reading
+  (category and hazards) update as you type. Six ready-made scenarios each show off one behaviour: the critic
+  raising an open manhole next to a school to P1, three neighbours' pothole reports merging into one job, a
+  report that is not a fault being turned away, and so on.
+- **My requests:** every report becomes a ticket that moves through received → checked → prioritised →
+  supervisor → crew on the way → on site → repaired.
+- **You are the supervisor:** P1 and P2 dispatches wait for you to approve, reject or raise them to P1. You can
+  also switch on auto-approve.
+- **Real context:** weather (Open-Meteo) and nearby schools and hospitals (OpenStreetMap) are looked up live
+  from your browser. Location history and precedent come from real past requests.
+- **City activity:** stream real requests in the background so crews are busy and queues form.
+
+The browser engine uses the rules only (no LLM). Run the API (below) for the Gemini/Qwen agents; the same UI
+then talks to it. `tests/fixtures/parity.json` is checked by both `pytest` and `vitest`, so the two
+implementations cannot drift apart.
 
 ## Real data, real ground truth
 
@@ -143,8 +167,10 @@ The MCP tool server also runs standalone over stdio: `urbanrelay-mcp`.
 `pytest` covers data normalisation, every agent (including LLM, ReAct and failure paths), the provider
 adapters, the router's fallback and circuit breaker, the MCP tools, the full LangGraph run with critic
 revisions and interrupt/resume, the API (validation, rate limiting, approvals), the evaluation harness and
-the dashboard. `npm test` covers the frontend state reducer. CI also builds the Docker image and
-smoke-tests it.
+the dashboard. `npm test` covers the browser engine (full runs, critic loop, approvals, queueing, tool failures), its
+tools, the ticket tracker, the state reducer and rule parity with Python. Playwright drives the built site in
+Chromium: it files reports, approves the dispatch and waits for the repair. CI also builds the Docker image
+and smoke-tests it.
 
 ## Project layout
 

@@ -18,3 +18,5 @@ frontend/dist/
 frontend/*.tsbuildinfo
 frontend/public/demo/
 .DS_Store
+frontend/test-results/
+frontend/playwright-report/

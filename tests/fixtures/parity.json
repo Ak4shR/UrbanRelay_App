@@ -1,0 +1,300 @@
+{
+ "texts": [
+  {
+   "complaint_type": "",
+   "descriptor": "",
+   "text": "Manhole cover missing and sewer flooding the street",
+   "category": "sewer_drainage",
+   "confidence": 0.7,
+   "hazards": [
+    "open_manhole",
+    "flooding"
+   ],
+   "severity": 5
+  },
+  {
+   "complaint_type": "",
+   "descriptor": "",
+   "text": "Water gushing from a broken main on 5th Ave",
+   "category": "water_main_hydrant",
+   "confidence": 0.7,
+   "hazards": [
+    "water_main_break"
+   ],
+   "severity": 4
+  },
+  {
+   "complaint_type": "",
+   "descriptor": "",
+   "text": "Traffic light dark at the junction, cars not stopping",
+   "category": "traffic_signal",
+   "confidence": 0.7,
+   "hazards": [
+    "signal_outage"
+   ],
+   "severity": 4
+  },
+  {
+   "complaint_type": "",
+   "descriptor": "",
+   "text": "Street light out on our block for a week",
+   "category": "street_light",
+   "confidence": 0.7,
+   "hazards": [],
+   "severity": 2
+  },
+  {
+   "complaint_type": "",
+   "descriptor": "",
+   "text": "Big pothole, cars swerving into the bike lane",
+   "category": "pothole_road",
+   "confidence": 0.7,
+   "hazards": [],
+   "severity": 2
+  },
+  {
+   "complaint_type": "",
+   "descriptor": "",
+   "text": "Sinkhole opened in the road, lane blocked",
+   "category": "pothole_road",
+   "confidence": 0.7,
+   "hazards": [
+    "cave_in"
+   ],
+   "severity": 4
+  },
+  {
+   "complaint_type": "",
+   "descriptor": "",
+   "text": "Fallen tree across the road after the storm, wires down",
+   "category": "tree_hazard",
+   "confidence": 0.7,
+   "hazards": [
+    "exposed_wiring",
+    "fallen_tree"
+   ],
+   "severity": 5
+  },
+  {
+   "complaint_type": "",
+   "descriptor": "",
+   "text": "Cracked sidewalk slab is a trip hazard",
+   "category": "sidewalk_curb",
+   "confidence": 0.7,
+   "hazards": [],
+   "severity": 2
+  },
+  {
+   "complaint_type": "",
+   "descriptor": "",
+   "text": "Hydrant running for two days",
+   "category": "water_main_hydrant",
+   "confidence": 0.7,
+   "hazards": [
+    "hydrant_running"
+   ],
+   "severity": 3
+  },
+  {
+   "complaint_type": "",
+   "descriptor": "",
+   "text": "Lamppost knocked down by a truck, sparking",
+   "category": "street_light",
+   "confidence": 0.7,
+   "hazards": [
+    "exposed_wiring",
+    "damaged_pole"
+   ],
+   "severity": 5
+  },
+  {
+   "complaint_type": "",
+   "descriptor": "",
+   "text": "hello there",
+   "category": "other",
+   "confidence": 0.4,
+   "hazards": [],
+   "severity": 2
+  },
+  {
+   "complaint_type": "",
+   "descriptor": "",
+   "text": "Street lamp not working outside number 4",
+   "category": "street_light",
+   "confidence": 0.7,
+   "hazards": [],
+   "severity": 2
+  },
+  {
+   "complaint_type": "",
+   "descriptor": "",
+   "text": "Trees down in the park, branches everywhere",
+   "category": "tree_hazard",
+   "confidence": 0.7,
+   "hazards": [
+    "fallen_tree"
+   ],
+   "severity": 4
+  },
+  {
+   "complaint_type": "Street Condition",
+   "descriptor": "Cave-in",
+   "text": "",
+   "category": "pothole_road",
+   "confidence": 0.95,
+   "hazards": [
+    "cave_in"
+   ],
+   "severity": 4
+  },
+  {
+   "complaint_type": "Street Light Condition",
+   "descriptor": "Wire Exposed",
+   "text": "",
+   "category": "street_light",
+   "confidence": 0.95,
+   "hazards": [
+    "exposed_wiring"
+   ],
+   "severity": 4
+  },
+  {
+   "complaint_type": "Traffic Signal Condition",
+   "descriptor": "Controller",
+   "text": "",
+   "category": "traffic_signal",
+   "confidence": 0.95,
+   "hazards": [],
+   "severity": 2
+  },
+  {
+   "complaint_type": "Damaged Tree",
+   "descriptor": "Branch or Limb Has Fallen Down",
+   "text": "",
+   "category": "tree_hazard",
+   "confidence": 0.95,
+   "hazards": [
+    "fallen_tree"
+   ],
+   "severity": 4
+  },
+  {
+   "complaint_type": "Sidewalk Condition",
+   "descriptor": "Sidewalk Violation",
+   "text": "",
+   "category": "sidewalk_curb",
+   "confidence": 0.95,
+   "hazards": [],
+   "severity": 2
+  },
+  {
+   "complaint_type": "Sewer",
+   "descriptor": "Catch Basin Clogged/Flooding (Use Comments) (SC)",
+   "text": "",
+   "category": "sewer_drainage",
+   "confidence": 0.95,
+   "hazards": [
+    "flooding"
+   ],
+   "severity": 3
+  }
+ ],
+ "scores": [
+  {
+   "category": "pothole_road",
+   "hazards": [],
+   "report_count": 1,
+   "score": 30.0,
+   "level": "P4"
+  },
+  {
+   "category": "pothole_road",
+   "hazards": [
+    "cave_in",
+    "road_blocked"
+   ],
+   "report_count": 3,
+   "score": 67.1,
+   "level": "P2"
+  },
+  {
+   "category": "sewer_drainage",
+   "hazards": [
+    "open_manhole",
+    "flooding"
+   ],
+   "report_count": 1,
+   "critical_sites": [
+    {
+     "name": "PS 11",
+     "kind": "school",
+     "distance_m": 90
+    }
+   ],
+   "score": 68.0,
+   "level": "P2"
+  },
+  {
+   "category": "water_main_hydrant",
+   "hazards": [
+    "water_main_break"
+   ],
+   "report_count": 2,
+   "weather": {
+    "freeze_thaw": true,
+    "precip_24h_mm": 2.0
+   },
+   "score": 75.0,
+   "level": "P2"
+  },
+  {
+   "category": "tree_hazard",
+   "hazards": [
+    "fallen_tree"
+   ],
+   "report_count": 1,
+   "weather": {
+    "freeze_thaw": false,
+    "precip_24h_mm": 18.5
+   },
+   "repeat_requests": 3,
+   "score": 69.0,
+   "level": "P2"
+  },
+  {
+   "category": "street_light",
+   "hazards": [],
+   "report_count": 1,
+   "similar_outcomes": [
+    "not_found",
+    "not_found",
+    "referred"
+   ],
+   "score": 12.0,
+   "level": "P4"
+  },
+  {
+   "category": "traffic_signal",
+   "hazards": [
+    "signal_outage"
+   ],
+   "report_count": 5,
+   "similar_outcomes": [
+    "repaired",
+    "repaired",
+    "repaired",
+    null
+   ],
+   "score": 84.0,
+   "level": "P1"
+  },
+  {
+   "category": "sidewalk_curb",
+   "hazards": [],
+   "report_count": 7,
+   "repeat_requests": 5,
+   "score": 46.0,
+   "level": "P3"
+  }
+ ]
+}

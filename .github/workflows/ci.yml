@@ -55,14 +55,56 @@ jobs:
       - name: Install
         run: npm install --no-audit --no-fund
       - name: Typecheck
-        run: npx tsc --noEmit -p tsconfig.json --pretty false
+        run: |
+          npx tsc --noEmit -p tsconfig.json --pretty false > tsc.log 2>&1 || {
+            sed -E 's/^([^(]+)\(([0-9]+),([0-9]+)\): error (TS[0-9]+): (.*)$/::error file=frontend\/\1,line=\2,col=\3,title=\4::\5/' tsc.log | head -40; exit 1; }
       - name: Unit tests
-        run: npm test
+        run: |
+          set -o pipefail
+          npx vitest run --reporter=default 2>&1 | tee vitest.log || {
+            grep -E "FAIL|AssertionError|Error:|expected" vitest.log | head -30 | sed 's/^/::error title=vitest::/'; exit 1; }
       - name: Build
         run: |
           set -o pipefail
           npx vite build 2>&1 | tee build.log || {
             tail -n 40 build.log | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"} {print}' | sed 's/^/::error title=vite build::/'; echo; exit 1; }
+
+  e2e:
+    name: Browser tests (Try it yourself)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Record demo data
+        env:
+          ENABLE_NETWORK_TOOLS: "0"
+        run: |
+          pip install -e .
+          python scripts/build_demo.py --batches 4 --batch-size 12
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Build the static site
+        working-directory: frontend
+        env:
+          VITE_MODE: demo
+          VITE_BASE: ./
+        run: |
+          npm install --no-audit --no-fund
+          npx vite build
+          npx playwright install --with-deps chromium
+      - name: Run browser tests
+        working-directory: frontend
+        run: npx playwright test --reporter=github,list
+      - name: Upload report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: frontend/playwright-report
 
   docker:
     name: Docker image builds and serves

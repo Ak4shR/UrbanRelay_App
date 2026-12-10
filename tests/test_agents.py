@@ -323,3 +323,41 @@ def test_override_changes_level(deps, batch):
     )
     new = next(x for x in updated if x["id"] == o["id"])
     assert new["level"] == "P1" and new["score"] >= 80 and new["status"] == "approved"
+
+
+def test_llm_can_accept_free_text_the_rules_do_not_recognise(make_deps):
+    from urbanrelay.agents.intake import NOT_A_FAULT
+
+    r = Report(
+        id="w1", created_at=utcnow(), text="Water bubbling up between the cobbles", lat=40.75, lon=-73.98
+    )
+    junk = Report(id="w2", created_at=utcnow(), text="hello there", lat=40.75, lon=-73.98)
+    offline = {x["report_id"]: x for x in run_intake(make_deps(), "R", dump([junk]))["intake"]}
+    assert offline["w2"]["reject_reason"] == NOT_A_FAULT
+
+    def script(system, messages, schema, tools):
+        return {
+            "items": [
+                {
+                    "report_id": "w1",
+                    "is_infrastructure_fault": True,
+                    "category": "water_main_hydrant",
+                    "hazards": [],
+                    "severity": 3,
+                    "summary": "Water surfacing through road",
+                },
+                {
+                    "report_id": "w2",
+                    "is_infrastructure_fault": False,
+                    "category": "other",
+                    "hazards": [],
+                    "severity": 1,
+                    "summary": "Greeting",
+                },
+            ]
+        }
+
+    deps = make_deps(llm=LLMRouter([FakeProvider("fake", script)]))
+    out = {x["report_id"]: x for x in run_intake(deps, "R", dump([r, junk]))["intake"]}
+    assert out["w1"]["valid"] and out["w1"]["category"] == "water_main_hydrant"
+    assert not out["w2"]["valid"]

@@ -10,7 +10,7 @@ import {
   UserCheck,
   Wrench,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { CATEGORY_HEX, CATEGORY_LABEL, LEVEL_HEX } from "../lib/colors";
 import { clockTime, minutes } from "../lib/format";
 import type { OrderView, State } from "../state/reducer";
@@ -18,7 +18,7 @@ import type { Decision } from "../state/useLive";
 import type { AgentEvent, Level } from "../types";
 import EvalPanel from "./EvalPanel";
 
-export type Tab = "decisions" | "orders" | "approvals" | "evaluation";
+export type Tab = "requests" | "decisions" | "orders" | "approvals" | "evaluation";
 
 const AGENT_ICON: Record<string, typeof Bot> = {
   intake: Inbox,
@@ -49,6 +49,11 @@ interface Props {
   live: boolean;
   onDecide?: (runId: string, decisions: Decision[]) => Promise<void>;
   evalUrl: string;
+  /** "My requests" content; the tab only shows when this is given. */
+  requests?: ReactNode;
+  requestCount?: number;
+  /** Explains who makes approval decisions when the person cannot. */
+  approvalNote?: string;
 }
 
 export function LevelBadge({ level }: { level: Level | undefined }) {
@@ -130,7 +135,7 @@ export function statusText(s: OrderView["status"]): string {
 
 type Choice = "approve" | "reject" | "raise";
 
-function Approvals({ state, live, onDecide, onSelect }: Pick<Props, "state" | "live" | "onDecide" | "onSelect">) {
+function Approvals({ state, live, onDecide, onSelect, approvalNote }: Pick<Props, "state" | "live" | "onDecide" | "onSelect" | "approvalNote">) {
   const groups = useMemo(() => {
     const g: Record<string, OrderView[]> = {};
     for (const [id, run] of Object.entries(state.pending)) {
@@ -174,10 +179,10 @@ function Approvals({ state, live, onDecide, onSelect }: Pick<Props, "state" | "l
 
   return (
     <div className="approvals">
-      {!live && (
+      {(approvalNote || !live) && (
         <p className="note">
-          In this recording a scripted supervisor makes the call. Run the backend to approve or reject dispatches
-          yourself.
+          {approvalNote ??
+            "In this recording a scripted supervisor makes the call. Switch to Try it yourself to make the decisions."}
         </p>
       )}
       {groups.length === 0 && <p className="empty">Nothing is waiting for a supervisor right now.</p>}
@@ -245,7 +250,18 @@ function Approvals({ state, live, onDecide, onSelect }: Pick<Props, "state" | "l
   );
 }
 
-export default function SidePanel({ state, tab, onTab, onSelect, live, onDecide, evalUrl }: Props) {
+export default function SidePanel({
+  state,
+  tab,
+  onTab,
+  onSelect,
+  live,
+  onDecide,
+  evalUrl,
+  requests,
+  requestCount,
+  approvalNote,
+}: Props) {
   const orders = useMemo(
     () =>
       Object.values(state.orders)
@@ -254,8 +270,9 @@ export default function SidePanel({ state, tab, onTab, onSelect, live, onDecide,
     [state.orders],
   );
   const tabs: { id: Tab; label: string; count?: number; icon: typeof Bot }[] = [
+    ...(requests ? [{ id: "requests" as Tab, label: "My requests", count: requestCount, icon: Inbox }] : []),
     { id: "decisions", label: "Decisions", icon: Bot },
-    { id: "orders", label: "Work orders", count: orders.length, icon: Wrench },
+    { id: "orders", label: "Orders", count: orders.length, icon: Wrench },
     { id: "approvals", label: "Approvals", count: state.stats.approvals, icon: UserCheck },
     { id: "evaluation", label: "Evaluation", icon: Gauge },
   ];
@@ -297,7 +314,10 @@ export default function SidePanel({ state, tab, onTab, onSelect, live, onDecide,
           ) : (
             <p className="empty">No work orders yet. They appear once the dispatcher plans the first batch.</p>
           ))}
-        {tab === "approvals" && <Approvals state={state} live={live} onDecide={onDecide} onSelect={onSelect} />}
+        {tab === "requests" && requests}
+        {tab === "approvals" && (
+          <Approvals state={state} live={live} onDecide={onDecide} onSelect={onSelect} approvalNote={approvalNote} />
+        )}
         {tab === "evaluation" && <EvalPanel url={evalUrl} />}
       </div>
     </aside>

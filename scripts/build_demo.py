@@ -17,6 +17,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from urbanrelay.agents.intake import rules_category
 from urbanrelay.config import get_settings
 from urbanrelay.data.sources import bundled_snapshot_path, load_records_file, normalize_records
 from urbanrelay.engine import Engine
@@ -74,6 +75,48 @@ async def record(engine: Engine, batches, reviewer_every: int) -> list[dict[str,
     return events
 
 
+def write_sandbox_data(engine: Engine, live: list, out: Path) -> None:
+    """Real data for the in-browser "Try it yourself" engine.
+
+    history.json: older requests with the outcome known before the live window (location history and
+    precedent). feed.json: newer real requests the visitor can stream in as background city activity.
+    """
+    as_of = live[0].created_at if live else None
+    history = []
+    for r in engine.store.history:
+        if r.lat is None or r.lon is None:
+            continue
+        t = r.truth
+        known = t is not None and t.closed_at is not None and (as_of is None or t.closed_at <= as_of)
+        history.append(
+            {
+                "id": r.id,
+                "lat": round(r.lat, 6),
+                "lon": round(r.lon, 6),
+                "type": r.complaint_type,
+                "detail": r.descriptor,
+                "category": rules_category(r)[0],
+                "outcome": t.outcome if known and t else "open",
+                "created_at": r.created_at.isoformat(),
+            }
+        )
+    feed = [
+        {
+            "text": r.text,
+            "complaint_type": r.complaint_type,
+            "descriptor": r.descriptor,
+            "address": r.address,
+            "lat": round(r.lat, 6),
+            "lon": round(r.lon, 6),
+        }
+        for r in live
+        if r.lat is not None and r.lon is not None
+    ][:400]
+    (out / "history.json").write_text(json.dumps(history, separators=(",", ":")))
+    (out / "feed.json").write_text(json.dumps(feed, separators=(",", ":")))
+    print(f"Sandbox data: {len(history)} history records, {len(feed)} feed requests")
+
+
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--batches", type=int, default=24)
@@ -122,6 +165,7 @@ def main() -> None:
         "events": events,
     }
     (out / "replay.json").write_text(json.dumps(replay, separators=(",", ":"), default=str))
+    write_sandbox_data(engine, q, out)
     report = ROOT / "reports" / "eval_report.json"
     if report.exists():
         shutil.copy(report, out / "eval.json")

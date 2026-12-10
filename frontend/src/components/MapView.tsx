@@ -9,6 +9,7 @@ import { ATTENTION, CATEGORY_HEX, CATEGORY_LABEL, LEVEL_HEX, categoryRgb, rgb } 
 import { prefersReducedMotion, useClock } from "../lib/useClock";
 import type { IncidentView, OrderView, ReportView, State } from "../state/reducer";
 import type { Crew } from "../types";
+import { travelMs } from "../engine/sandbox";
 
 const STYLE = "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json";
 const PULSE_MS = 2600;
@@ -24,6 +25,10 @@ interface Props {
   onPlace: (lat: number, lon: number) => void;
   draft: { lat: number; lon: number } | null;
   overviewTick: number;
+  /** Simulation speed: vehicles travel faster at higher speeds. */
+  speed?: number;
+  /** Fly the camera to a point (tick changes each request). */
+  flyTo?: { lat: number; lon: number; tick: number } | null;
 }
 
 interface Trip {
@@ -40,8 +45,8 @@ function overview(crews: Crew[]): MapViewState {
   return { latitude: lat - 0.02, longitude: lon + 0.02, zoom: 10.75, pitch: 55, bearing: -17, maxPitch: 75 };
 }
 
-function travelMs(order: OrderView): number {
-  return Math.min(9000, Math.max(2500, (order.eta_minutes ?? 20) * 140));
+function orderTravelMs(order: OrderView, speed: number): number {
+  return travelMs(order.eta_minutes) / Math.max(0.25, speed);
 }
 
 function heightOf(inc: IncidentView): number {
@@ -79,7 +84,18 @@ function addBuildings(map: MaplibreMap) {
   }
 }
 
-export default function MapView({ state, selected, onSelect, follow, placing, onPlace, draft, overviewTick }: Props) {
+export default function MapView({
+  state,
+  selected,
+  onSelect,
+  follow,
+  placing,
+  onPlace,
+  draft,
+  overviewTick,
+  speed = 1,
+  flyTo = null,
+}: Props) {
   const now = useClock();
   const [view, setView] = useState<MapViewState>(() => overview(state.crews));
   const crewById = useMemo(() => Object.fromEntries(state.crews.map((c) => [c.id, c])), [state.crews]);
@@ -94,6 +110,19 @@ export default function MapView({ state, selected, onSelect, follow, placing, on
       setView({ ...overview(state.crews), transitionDuration: prefersReducedMotion() ? 0 : 1800, transitionInterpolator: new FlyToInterpolator() });
     }
   }, [overviewTick, state.crews]);
+
+  useEffect(() => {
+    if (!flyTo) return;
+    setView((v) => ({
+      ...v,
+      latitude: flyTo.lat,
+      longitude: flyTo.lon,
+      zoom: Math.max(v.zoom ?? 0, 14.2),
+      pitch: 58,
+      transitionDuration: prefersReducedMotion() ? 0 : 1600,
+      transitionInterpolator: new FlyToInterpolator({ speed: 1.6 }),
+    }));
+  }, [flyTo]);
 
   // The one orchestrated move: glide to each new critical incident.
   useEffect(() => {
@@ -129,7 +158,7 @@ export default function MapView({ state, selected, onSelect, follow, placing, on
   const vehicles = trips
     .filter((t) => t.order.committedAt != null && t.order.status !== "completed")
     .map((t) => {
-      const p = Math.min(1, (now - (t.order.committedAt ?? now)) / travelMs(t.order));
+      const p = Math.min(1, (now - (t.order.committedAt ?? now)) / orderTravelMs(t.order, speed));
       const ease = 1 - Math.pow(1 - p, 2);
       const [[x0, y0], [x1, y1]] = t.path;
       return { ...t, progress: p, position: [x0 + (x1 - x0) * ease, y0 + (y1 - y0) * ease] as [number, number] };

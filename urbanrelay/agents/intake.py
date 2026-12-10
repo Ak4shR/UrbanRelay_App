@@ -32,7 +32,7 @@ COMPLAINT_CATEGORY: dict[str, str] = {
 }
 KEYWORD_CATEGORY: tuple[tuple[str, str], ...] = (
     (r"pot ?hole|cave[- ]?in|sinkhole|road surface|asphalt|pavement|street condition", "pothole_road"),
-    (r"street ?light|lamp ?post|lamppost|light out|streetlamp", "street_light"),
+    (r"street ?lights?|street ?lamps?|lamp ?post|lamppost|light out", "street_light"),
     (r"traffic (signal|light)|signal (out|dark)|pedestrian signal|ped signal|controller", "traffic_signal"),
     (r"sidewalk|curb|kerb|trip hazard", "sidewalk_curb"),
     (
@@ -40,7 +40,7 @@ KEYWORD_CATEGORY: tuple[tuple[str, str], ...] = (
         "water_main_hydrant",
     ),
     (r"sewer|catch basin|manhole|drain|flood|backup", "sewer_drainage"),
-    (r"tree|branch|limb", "tree_hazard"),
+    (r"\btrees?\b|\bbranch(es)?\b|\blimbs?\b", "tree_hazard"),
 )
 # Hazard phrase -> canonical flag. Severe hazards are life-safety issues.
 HAZARD_PATTERNS: tuple[tuple[str, str], ...] = (
@@ -48,10 +48,16 @@ HAZARD_PATTERNS: tuple[tuple[str, str], ...] = (
     (r"wire[s]? exposed|exposed wire|live wire|wires? down|sparking", "exposed_wiring"),
     (r"manhole (cover )?(missing|open)|missing manhole|open manhole", "open_manhole"),
     (r"water main|main break|broken main|burst main|gushing|geyser", "water_main_break"),
-    (r"signal (out|dark)|all (lights|signals) out|traffic light out|signal not working", "signal_outage"),
+    (
+        r"signal (out|dark)|all (lights|signals) out|traffic lights? (is |are )?(out|dark|off|not working)|signal not working",
+        "signal_outage",
+    ),
     (r"flood|backing up|sewer backup|backup", "flooding"),
     (r"hydrant running|hydrant (leaking|open)", "hydrant_running"),
-    (r"tree (down|fell|fallen|uprooted)|fallen (tree|branch|limb)|hanging (limb|branch)", "fallen_tree"),
+    (
+        r"trees? (is |are )?(down|fell|fallen|uprooted)|fallen (tree|branch|limb)|hanging (limb|branch)|(branch|limb|tree)e?s? (has |have )?(fallen|come down)",
+        "fallen_tree",
+    ),
     (r"blocking|blocked (lane|road|street)|road closed", "road_blocked"),
     (r"emergency", "declared_emergency"),
     (r"lamppost (damaged|knocked)|pole (down|leaning)|knocked down", "damaged_pole"),
@@ -111,11 +117,17 @@ def service_bbox(deps: Deps, pad: float = 0.35) -> tuple[float, float, float, fl
     return min(lats) - pad, min(lons) - pad, max(lats) + pad, max(lons) + pad
 
 
+NOT_A_FAULT = "not recognisable as an infrastructure fault"
+
+
 def rules_intake(report: Report, reject: str | None) -> IntakeResult:
     if reject:
         return IntakeResult(report_id=report.id, valid=False, reject_reason=reject, confidence=1.0)
     category, conf = rules_category(report)
     hazards = rules_hazards(f"{report.descriptor} {report.text}")
+    if category == "other" and not hazards and not report.complaint_type:
+        # Free text that names no known asset or hazard: ask for a clearer report instead of dispatching.
+        return IntakeResult(report_id=report.id, valid=False, reject_reason=NOT_A_FAULT, confidence=conf)
     summary = report.descriptor or report.text[:120] or report.complaint_type
     return IntakeResult(
         report_id=report.id,
@@ -159,7 +171,8 @@ def run_intake(deps: Deps, run_id: str, reports: list[dict[str, Any]]) -> dict[s
         results[r.id] = rules_intake(r, validate_report(r, bbox))
 
     events: list[dict[str, Any]] = []
-    valid_ids = [rid for rid, res in results.items() if res.valid]
+    # The model also gets free text the keyword rules could not place; hard validation failures never.
+    valid_ids = [rid for rid, res in results.items() if res.valid or res.reject_reason == NOT_A_FAULT]
     if deps.llm.available and valid_ids:
         payload = [
             {"report_id": r.id, "text": r.text, "type": r.complaint_type, "detail": r.descriptor}
@@ -172,7 +185,7 @@ def run_intake(deps: Deps, run_id: str, reports: list[dict[str, Any]]) -> dict[s
             )
             for item in batch.items:
                 base = results.get(item.report_id)
-                if base is None or not base.valid:
+                if base is None or (not base.valid and base.reject_reason != NOT_A_FAULT):
                     continue  # never let the model resurrect a report that failed hard validation
                 rule_hazards = set(base.hazards)
                 hazards = sorted(rule_hazards | {h for h in item.hazards if h in HAZARD_FLAGS})

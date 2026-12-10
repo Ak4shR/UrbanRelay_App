@@ -84,6 +84,7 @@ export function useLive(apiBase: string, enabled: boolean) {
         const detail = (await res.json().catch(() => ({})))?.detail;
         throw new Error(typeof detail === "string" ? detail : `Report was not accepted (${res.status})`);
       }
+      return String(((await res.json()) as { report_id: string }).report_id);
     },
     [apiBase],
   );

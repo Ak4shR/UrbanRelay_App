@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -32,10 +33,29 @@ def main() -> None:
     end = datetime.now(UTC) - timedelta(days=args.days_ago)
     start = end - timedelta(days=args.span_days)
     client = SocrataClient(s.socrata_domain, s.socrata_dataset, s.socrata_app_token, timeout=90)
-    records = client.fetch(limit=args.limit, since=start, until=end, order="created_date ASC")
+    records = None
+    for attempt in range(4):  # the public API times out now and then
+        try:
+            records = client.fetch(limit=args.limit, since=start, until=end, order="created_date ASC")
+            break
+        except Exception as exc:
+            print(f"fetch attempt {attempt + 1} failed: {exc}")
+            time.sleep(15 * (attempt + 1))
+    if records is None:
+        if Path(args.out).exists():
+            print(
+                "::warning title=Snapshot not refreshed::The open-data API did not answer; keeping the existing snapshot."
+            )
+            return
+        raise SystemExit("Could not fetch a snapshot and none exists yet.")
     reports = normalize_records(records)
     if len(reports) < 50:
-        raise SystemExit(f"Only {len(reports)} usable records returned; refusing to overwrite the snapshot.")
+        if Path(args.out).exists():
+            print(
+                f"::warning title=Snapshot not refreshed::Only {len(reports)} usable records; keeping the existing snapshot."
+            )
+            return
+        raise SystemExit(f"Only {len(reports)} usable records returned; refusing to write a snapshot.")
     payload = {
         "source": f"https://{s.socrata_domain}/resource/{s.socrata_dataset}.json",
         "fetched_at": datetime.now(UTC).isoformat(),
