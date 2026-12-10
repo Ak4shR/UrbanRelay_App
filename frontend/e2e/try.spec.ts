@@ -63,3 +63,16 @@ test("the recorded run is still one click away", async ({ page }) => {
   await expect(page.getByRole("group", { name: "Replay controls" })).toBeVisible();
   await expect(page.locator(".feed__item").first()).toBeVisible({ timeout: 30_000 });
 });
+
+test("an open manhole next to a school is raised to P1 by the critic", async ({ page }) => {
+  await page.getByRole("button", { name: "Report a fault" }).first().click();
+  await page.locator('[data-scenario="manhole-school"]').click();
+  await expect(ticket(page)).toHaveAttribute("data-stage", "awaiting_approval", { timeout: 60_000 });
+  await expect(ticket(page)).toContainText("P1");
+  await ticket(page).getByRole("button", { name: "Show on map" }).click();
+  const drawer = page.locator(".drawer");
+  await expect(drawer).toContainText("Stuyvesant High School");
+  await expect(drawer).toContainText("Revised from P2 to P1");
+  await expect(drawer).toContainText("OPEN MANHOLE");
+  await expect(drawer).not.toContainText("P2 dispatch"); // the superseded proposal is gone
+});

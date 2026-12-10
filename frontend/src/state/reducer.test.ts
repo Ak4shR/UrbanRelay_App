@@ -60,6 +60,15 @@ describe("reducer", () => {
     expect(s.incidents["INC-1"].status).toBe("resolved");
   });
 
+  it("drops a run's superseded proposals when the dispatcher re-plans", () => {
+    let s = run();
+    expect(s.orders["WO-1"]).toBeTruthy();
+    s = apply(s, ev("revision", "dispatcher", { work_orders: [{ ...order, id: "WO-2", level: "P1" }] }), 8);
+    expect(s.orders["WO-1"]).toBeUndefined();
+    expect(s.orders["WO-2"].level).toBe("P1");
+    expect(Object.keys(s.orders)).toHaveLength(1);
+  });
+
   it("ignores events for unknown entities and malformed data", () => {
     let s = initialState();
     s = apply(s, ev("tool_call", "context", { tool: "x" }, "INC-missing"), 1);

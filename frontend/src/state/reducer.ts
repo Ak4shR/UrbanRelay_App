@@ -133,6 +133,17 @@ function upsertOrders(s: State, orders: WorkOrder[], at: number, committed = fal
   }
 }
 
+/** A (re)plan supersedes the run's earlier proposals, exactly as the dispatcher drops them server-side. */
+function replacePlan(s: State, runId: string, orders: WorkOrder[], at: number) {
+  const keep = new Set(orders.map((o) => o.id));
+  for (const [id, o] of Object.entries(s.orders)) {
+    if (o.run_id === runId && !keep.has(id) && (o.status === "proposed" || o.status === "queued" || o.status === "pending_approval")) {
+      delete s.orders[id];
+    }
+  }
+  upsertOrders(s, orders, at);
+}
+
 function setIncidentStatus(s: State, id: string, status: IncidentView["status"], at: number) {
   const inc = s.incidents[id];
   if (inc) s.incidents[id] = { ...inc, status, updatedAt: at };
@@ -239,11 +250,11 @@ export function apply(prev: State, ev: AgentEvent, at: number): State {
           s.focus = { incidentId: a.incident_id, at };
         }
       }
-      if (ev.kind === "revision") upsertOrders(s, list<WorkOrder>(d.work_orders), at);
+      if (ev.kind === "revision" && agent === "dispatcher") replacePlan(s, ev.run_id, list<WorkOrder>(d.work_orders), at);
       break;
     }
     case "dispatch_planned":
-      upsertOrders(s, list<WorkOrder>(d.work_orders), at);
+      replacePlan(s, ev.run_id, list<WorkOrder>(d.work_orders), at);
       break;
     case "critique": {
       s.stats.critiques += 1;

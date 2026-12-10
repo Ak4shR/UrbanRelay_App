@@ -839,7 +839,8 @@ code {
   border-radius: 12px;
   overflow: hidden;
   box-shadow: 0 24px 48px -16px rgba(0, 0, 0, 0.55);
-  z-index: 3;
+  background: var(--panel-solid);
+  z-index: 5;
 }
 .drawer__scroll {
   height: 100%;
@@ -1157,7 +1158,6 @@ code {
     right: var(--gap);
     width: var(--panel-w);
     bottom: var(--gap);
-    z-index: 2;
   }
   .legend {
     display: none;

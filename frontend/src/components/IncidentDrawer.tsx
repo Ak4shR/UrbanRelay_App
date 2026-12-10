@@ -84,7 +84,9 @@ function Body({ state, inc }: { state: State; inc: IncidentView }) {
           <p className="fine">
             {react
               ? "The context agent chose which tools to call (ReAct loop over MCP)."
-              : "Standard checks run through the MCP tool server."}
+              : ctx?.served_by === "in-browser rules"
+                ? "Standard checks, run in your browser with the same tools the MCP server exposes."
+                : "Standard checks run through the MCP tool server."}
           </p>
           <ul className="tools">
             {inc.tools.map((t, i) => (
