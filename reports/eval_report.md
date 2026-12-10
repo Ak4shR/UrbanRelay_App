@@ -1,6 +1,6 @@
 # UrbanRelay evaluation
 
-Generated 2026-12-10 19:32 UTC from 450 real reports in 30 batches. Model: offline rules.
+Generated 2026-12-10 19:44 UTC from 450 real reports in 30 batches. Model: offline rules.
 
 | Metric | Multi-agent system | rules-only single pass | Better |
 |---|---|---|---|
@@ -8,18 +8,18 @@ Generated 2026-12-10 19:32 UTC from 450 real reports in 30 batches. Model: offli
 | Duplicate detection F1 | n/a | n/a | ↑ |
 | Duplicate detection precision | n/a | n/a | ↑ |
 | Duplicate detection recall | n/a | n/a | ↑ |
-| Crew dispatches | 385 | 450 | ↓ |
-| Dispatch precision (led to a repair) | 0.558 | 0.532 | ↑ |
-| Wasted dispatch rate (no fault, duplicate or not the city's job) | 0.442 | 0.468 | ↓ |
-| Reports merged as duplicates | 25 | 0 |  |
-| Actionability AUC (score vs. repaired) | 0.539 | 0.489 | ↑ |
-| Urgency Spearman (score vs. time-to-repair) | -0.119 | -0.119 | ↑ |
+| Crew dispatches | 44 | 450 | ↓ |
+| Dispatch precision (led to a repair) | 0.767 | 0.521 | ↑ |
+| Wasted dispatch rate (no fault, duplicate or not the city's job) | 0.233 | 0.479 | ↓ |
+| Reports merged as duplicates | 47 | 0 |  |
+| Actionability AUC (score vs. repaired) | 0.490 | 0.484 | ↑ |
+| Urgency Spearman (score vs. time-to-repair) | 0.089 | -0.083 | ↑ |
 
 ## LLM-as-judge (1-5)
 
 Judge skipped: no LLM API key configured
 
-Critic revisions: 19. Mean batch latency 0.216 s.
+Critic revisions: 18. Mean batch latency 0.238 s.
 
 Duplicate detection: source labels too few duplicates to score (0 labelled).
 Dispatch precision and waste only count dispatches whose real outcome is known.
