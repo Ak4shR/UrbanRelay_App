@@ -223,3 +223,16 @@ def test_breakers_stop_hammering_failing_services():
     for i in range(10):
         w.at(40.0 + i * 0.5, -73.9)
     assert wsession.calls == 3
+
+
+def test_bundled_sites_answer_without_network():
+    session = Session(fail=True)
+    svc = CriticalSitesService(
+        enabled=False,
+        session=session,
+        bundled=[{"name": "PS 1", "kind": "school", "lat": 40.7001, "lon": -73.9001}],
+    )
+    near = svc.near(40.7, -73.9, 200)
+    assert near and near[0]["name"] == "PS 1"
+    assert svc.near(40.75, -73.95, 200) == []
+    assert session.calls == 0

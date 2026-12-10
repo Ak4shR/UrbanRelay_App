@@ -202,7 +202,8 @@ export default function MapView({
       radius: 115,
       extruded: true,
       pickable: true,
-      elevationScale: 1,
+      // Tall at city scale, modest at street scale so columns don't tower over the block.
+      elevationScale: Math.max(0.22, Math.min(1, (14.6 - (view.zoom ?? 11)) / 3.5)),
       getPosition: (i) => [i.lon, i.lat],
       getElevation: (i) => heightOf(i),
       getFillColor: (i) =>

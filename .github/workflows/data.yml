@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [scripts/fetch_snapshot.py, urbanrelay/eval/**, urbanrelay/tools/**]
+    paths: [scripts/fetch_snapshot.py, scripts/fetch_sites.py, urbanrelay/eval/**, urbanrelay/tools/**]
 
 permissions:
   contents: write
@@ -31,6 +31,8 @@ jobs:
         env:
           SOCRATA_APP_TOKEN: ${{ secrets.SOCRATA_APP_TOKEN }}
         run: python scripts/fetch_snapshot.py --days-ago 21 --span-days 3 --limit 3000
+      - name: Fetch city facilities (schools, hospitals, fire stations)
+        run: python scripts/fetch_sites.py
       - name: Evaluate
         env:
           # LLM keys are only used when the repository variable EVAL_USE_LLM is "true".
@@ -47,6 +49,7 @@ jobs:
           git config user.name "urbanrelay-bot"
           git config user.email "urbanrelay-bot@users.noreply.github.com"
           git add urbanrelay/data/snapshot.json.gz reports/
+          git add urbanrelay/data/critical_sites.json.gz 2>/dev/null || true
           git diff --cached --quiet && exit 0
           git commit -m "Refresh real-data snapshot and evaluation"
           git pull --rebase origin main

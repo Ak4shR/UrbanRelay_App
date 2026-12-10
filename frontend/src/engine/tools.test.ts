@@ -42,7 +42,18 @@ describe("context tools", () => {
     const near = await s.near(40.7, -73.9, 200);
     expect(near?.[0].name).toBe("PS 1");
     expect(near).toHaveLength(1);
-    expect(urls[1]).toContain("kumi");
+    expect(urls.some((u) => u.includes("kumi"))).toBe(true);
+  });
+
+  it("answers from the bundled city facilities without any network call", async () => {
+    let calls = 0;
+    const s = new SitesTool(async () => {
+      calls++;
+      return json({}, 500);
+    }, true, [{ name: "Stuyvesant High School", kind: "school", lat: 40.71795, lon: -74.0137 }]);
+    expect((await s.near(40.71785, -74.01372, 200))?.[0].name).toBe("Stuyvesant High School");
+    expect(await s.near(40.6, -73.8, 200)).toEqual([]);
+    expect(calls).toBe(0);
   });
 
   it("recalls similar cases by category and finds location history", () => {

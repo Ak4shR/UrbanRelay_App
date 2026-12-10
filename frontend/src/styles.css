@@ -441,9 +441,11 @@ code {
 }
 .tabs {
   display: flex;
-  gap: 2px;
-  padding: 8px 8px 0;
+  gap: 0;
+  padding: 8px 6px 0;
   border-bottom: 1px solid var(--line-soft);
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 .tab {
   display: inline-flex;
@@ -1221,8 +1223,10 @@ code {
   font-size: 13.5px;
 }
 .tab {
-  padding: 8px 8px 10px;
+  flex: none;
+  padding: 8px 7px 10px;
   font-size: 13.5px;
+  white-space: nowrap;
 }
 .linkbtn {
   display: inline-flex;

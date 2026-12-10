@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { type Decision, type NewReport, SandboxEngine } from "../engine/sandbox";
-import type { HistoryRecord } from "../engine/tools";
+import type { HistoryRecord, SiteRecord } from "../engine/tools";
 import type { Crew, Level } from "../types";
 import { initialState, reducer } from "./reducer";
 
@@ -34,12 +34,18 @@ export function useSandbox(base: string, enabled: boolean, opts: { approvalLevel
     if (!enabled) return;
     let cancelled = false;
     const get = (name: string) => fetch(`${base}demo/${name}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(name))));
-    Promise.all([get("replay.json"), get("history.json").catch(() => []), get("feed.json").catch(() => [])])
-      .then(([replay, history, feedItems]: [{ crews: Crew[] }, HistoryRecord[], FeedItem[]]) => {
+    Promise.all([
+      get("replay.json"),
+      get("history.json").catch(() => []),
+      get("feed.json").catch(() => []),
+      get("sites.json").catch(() => null),
+    ])
+      .then(([replay, history, feedItems, sites]: [{ crews: Crew[] }, HistoryRecord[], FeedItem[], SiteRecord[] | null]) => {
         if (cancelled) return;
         const eng = new SandboxEngine({
           crews: replay.crews,
           history,
+          sites,
           approvalLevel: opts.approvalLevel ?? "P2",
           stepMs: opts.stepMs ?? 650,
         });

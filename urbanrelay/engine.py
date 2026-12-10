@@ -18,7 +18,7 @@ from urbanrelay.mcp_server import ToolContext
 from urbanrelay.memory import VectorMemory
 from urbanrelay.models import ApprovalDecision, Report, event, new_id, utcnow
 from urbanrelay.store import Store
-from urbanrelay.tools.external import CriticalSitesService, WeatherService
+from urbanrelay.tools.external import CriticalSitesService, WeatherService, load_bundled_sites
 
 log = logging.getLogger(__name__)
 
@@ -97,7 +97,7 @@ class Engine:
             store=self.store,
             memory=self.memory,
             weather=WeatherService(enabled=net),
-            sites=CriticalSitesService(enabled=net),
+            sites=CriticalSitesService(enabled=net, bundled=load_bundled_sites()),
         )
         self.deps = Deps(self.settings, self.llm, self.store, self.memory, self.tools)
         if graph_factory is None:

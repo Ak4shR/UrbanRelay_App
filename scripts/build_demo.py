@@ -24,6 +24,7 @@ from urbanrelay.engine import Engine
 from urbanrelay.memory import VectorMemory
 from urbanrelay.models import ApprovalDecision
 from urbanrelay.store import Store
+from urbanrelay.tools.external import load_bundled_sites
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "frontend" / "public" / "demo"
@@ -114,7 +115,12 @@ def write_sandbox_data(engine: Engine, live: list, out: Path) -> None:
     ][:400]
     (out / "history.json").write_text(json.dumps(history, separators=(",", ":")))
     (out / "feed.json").write_text(json.dumps(feed, separators=(",", ":")))
-    print(f"Sandbox data: {len(history)} history records, {len(feed)} feed requests")
+    sites = load_bundled_sites()
+    if sites:
+        (out / "sites.json").write_text(json.dumps(sites, separators=(",", ":")))
+    print(
+        f"Sandbox data: {len(history)} history records, {len(feed)} feed requests, {len(sites or [])} sites"
+    )
 
 
 def main() -> None:

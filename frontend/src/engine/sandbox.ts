@@ -22,7 +22,7 @@ import {
   ruleScore,
   severity,
 } from "./rules";
-import { type Fetch, type HistoryRecord, Memory, SitesTool, WeatherTool } from "./tools";
+import { type Fetch, type HistoryRecord, Memory, type SiteRecord, SitesTool, WeatherTool } from "./tools";
 
 export interface NewReport {
   text: string;
@@ -44,6 +44,8 @@ export interface Decision {
 export interface SandboxOptions {
   crews: Crew[];
   history?: HistoryRecord[];
+  /** City facilities (schools, hospitals...) bundled with the site; OpenStreetMap is the fallback. */
+  sites?: SiteRecord[] | null;
   fetch?: Fetch;
   network?: boolean;
   /** Orders at or above this level wait for the person using the page. */
@@ -127,7 +129,7 @@ export class SandboxEngine {
     this.memory = new Memory([...(opts.history ?? [])]);
     const f = opts.fetch ?? ((u: string, i?: RequestInit) => fetch(u, i));
     this.weather = new WeatherTool(f, opts.network ?? true);
-    this.sites = new SitesTool(f, opts.network ?? true);
+    this.sites = new SitesTool(f, opts.network ?? true, opts.sites);
     this.approvalLevel = opts.approvalLevel ?? "P2";
     this.stepMs = opts.stepMs ?? 700;
     this.now = opts.now ?? Date.now;

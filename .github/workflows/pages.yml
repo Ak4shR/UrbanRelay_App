@@ -31,6 +31,8 @@ jobs:
       - run: pip install -e .
       - name: Ensure a snapshot exists
         run: test -f urbanrelay/data/snapshot.json.gz || python scripts/fetch_snapshot.py
+      - name: Ensure city facilities exist
+        run: test -f urbanrelay/data/critical_sites.json.gz || python scripts/fetch_sites.py
       - name: Ensure an evaluation exists
         run: test -f reports/eval_report.json || urbanrelay-eval --batches 20 --out reports
       - name: Record the demo run

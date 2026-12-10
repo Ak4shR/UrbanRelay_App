@@ -188,7 +188,13 @@ class CriticalSitesService:
     TILE_DEG = 0.02
     KINDS = "school|hospital|clinic|kindergarten|fire_station|nursing_home|college"
 
-    def __init__(self, enabled: bool = True, session: requests.Session | None = None, timeout: float = 8.0):
+    def __init__(
+        self,
+        enabled: bool = True,
+        session: requests.Session | None = None,
+        timeout: float = 8.0,
+        bundled: list[dict[str, Any]] | None = None,
+    ):
         self.enabled = enabled
         self.session = session or _session()
         self.timeout = timeout
@@ -198,11 +204,19 @@ class CriticalSitesService:
         self._tiles: dict[tuple[int, int], list[dict[str, Any]] | None] = {}
         self._failed_at: dict[tuple[int, int], float] = {}
         self._lock = threading.Lock()
+        # A bundled city facilities list (scripts/fetch_sites.py) is authoritative where it exists:
+        # no network needed, and the public Overpass servers are frequently overloaded.
+        self.bundled = bundled is not None
+        self._bundled_tiles: dict[tuple[int, int], list[dict[str, Any]]] = {}
+        for site in bundled or []:
+            self._bundled_tiles.setdefault(self._tile_key(site["lat"], site["lon"]), []).append(site)
 
     def _tile_key(self, lat: float, lon: float) -> tuple[int, int]:
         return math.floor(lat / self.TILE_DEG), math.floor(lon / self.TILE_DEG)
 
     def _load_tile(self, key: tuple[int, int]) -> list[dict[str, Any]] | None:
+        if self.bundled:
+            return self._bundled_tiles.get(key, [])
         with self._lock:
             if key in self._tiles:
                 return self._tiles[key]
@@ -251,6 +265,8 @@ class CriticalSitesService:
         Avoids one request per tile when a whole city is processed. Returns the number of sites
         loaded, or -1 if the lookup failed (per-tile lookups still work afterwards).
         """
+        if self.bundled:
+            return sum(len(v) for v in self._bundled_tiles.values())
         if not self.enabled or north <= south or east <= west:
             return -1
         if north - south > max_deg or east - west > max_deg:
@@ -304,7 +320,7 @@ class CriticalSitesService:
         return count
 
     def near(self, lat: float, lon: float, radius_m: float = 200.0) -> list[dict[str, Any]] | None:
-        if not self.enabled:
+        if not self.enabled and not self.bundled:
             return None
         radius_m = max(10.0, min(radius_m, 1000.0))
         pad = radius_m / 111_000.0
@@ -329,3 +345,20 @@ class CriticalSitesService:
                 seen.add(s["name"])
                 unique.append(s)
         return unique[:8]
+
+
+def load_bundled_sites() -> list[dict[str, Any]] | None:
+    """Critical sites shipped with the package (refreshed by the data workflow), if present."""
+    import gzip
+    import json
+    from importlib import resources
+    from pathlib import Path
+
+    path = Path(str(resources.files("urbanrelay") / "data" / "critical_sites.json.gz"))
+    if not path.exists():
+        return None
+    try:
+        return json.loads(gzip.decompress(path.read_bytes()))["sites"]
+    except (OSError, ValueError, KeyError) as exc:
+        log.warning("could not read bundled critical sites: %s", exc)
+        return None

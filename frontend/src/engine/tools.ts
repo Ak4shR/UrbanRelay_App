@@ -129,17 +129,37 @@ const OVERPASS = [
 const KINDS = "school|hospital|clinic|kindergarten|fire_station|nursing_home|college";
 const TILE = 0.02;
 
+export interface SiteRecord {
+  name: string;
+  kind: string;
+  lat: number;
+  lon: number;
+}
+
 export class SitesTool {
-  private tiles = new Map<string, Promise<{ name: string; kind: string; lat: number; lon: number }[] | null>>();
+  private tiles = new Map<string, Promise<SiteRecord[] | null>>();
   readonly breaker = new Breaker();
   calls = 0;
   failures = 0;
-  constructor(private fetchFn: Fetch, private enabled = true) {}
+  /** With a bundled city facilities list, lookups never touch the network. */
+  readonly bundled: boolean;
+  constructor(private fetchFn: Fetch, private enabled = true, preloaded?: SiteRecord[] | null) {
+    this.bundled = !!preloaded?.length;
+    if (preloaded?.length) {
+      const byTile = new Map<string, SiteRecord[]>();
+      for (const s of preloaded) {
+        const k = `${Math.floor(s.lat / TILE)},${Math.floor(s.lon / TILE)}`;
+        byTile.set(k, [...(byTile.get(k) ?? []), s]);
+      }
+      for (const [k, v] of byTile) this.tiles.set(k, Promise.resolve(v));
+    }
+  }
 
   private tile(lat: number, lon: number) {
     const a = Math.floor(lat / TILE);
     const b = Math.floor(lon / TILE);
     const key = `${a},${b}`;
+    if (this.bundled && !this.tiles.has(key)) return Promise.resolve([] as SiteRecord[]);
     const hit = this.tiles.get(key);
     if (hit) return hit;
     const s = a * TILE;
@@ -178,9 +198,21 @@ export class SitesTool {
   }
 
   async near(lat: number, lon: number, radiusM = 200): Promise<Site[] | null> {
-    if (!this.enabled) return null;
-    const tile = await this.tile(lat, lon);
-    if (!tile) return null;
+    if (!this.enabled && !this.bundled) return null;
+    const pad = radiusM / 111_000;
+    const keys = new Set<string>();
+    const lookups: Promise<SiteRecord[] | null>[] = [];
+    for (const dl of [-pad, 0, pad])
+      for (const dn of [-pad, 0, pad]) {
+        const k = `${Math.floor((lat + dl) / TILE)},${Math.floor((lon + dn) / TILE)}`;
+        if (!keys.has(k)) {
+          keys.add(k);
+          lookups.push(this.tile(lat + dl, lon + dn));
+        }
+      }
+    const loaded = (await Promise.all(lookups)).filter((t): t is SiteRecord[] => t != null);
+    if (!loaded.length) return null;
+    const tile = loaded.flat();
     const seen = new Set<string>();
     return tile
       .map((s) => ({ name: s.name, kind: s.kind, distance_m: Math.round(haversine(lat, lon, s.lat, s.lon) * 10) / 10 }))
