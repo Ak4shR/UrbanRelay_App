@@ -97,7 +97,9 @@ class Engine:
             store=self.store,
             memory=self.memory,
             weather=WeatherService(enabled=net),
-            sites=CriticalSitesService(enabled=net, bundled=load_bundled_sites()),
+            sites=CriticalSitesService(
+                enabled=net, bundled=load_bundled_sites() if self.settings.use_bundled_sites else None
+            ),
         )
         self.deps = Deps(self.settings, self.llm, self.store, self.memory, self.tools)
         if graph_factory is None:

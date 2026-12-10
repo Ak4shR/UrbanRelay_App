@@ -62,6 +62,8 @@ class Settings(BaseModel):
 
     # External context tools (weather, OpenStreetMap). Disable for fully offline runs.
     enable_network_tools: bool = True
+    # Bundled city facilities list (schools, hospitals...) for the critical-sites tool.
+    use_bundled_sites: bool = True
 
     # Storage
     memory_path: str = ":memory:"
@@ -100,6 +102,7 @@ def get_settings() -> Settings:
         approval_min_confidence=_env_float("APPROVAL_MIN_CONFIDENCE", 0.55),
         auto_approve_after_s=_env_float("AUTO_APPROVE_AFTER_S", 0.0),
         enable_network_tools=_env_bool("ENABLE_NETWORK_TOOLS", True),
+        use_bundled_sites=_env_bool("USE_BUNDLED_SITES", True),
         memory_path=_env("MEMORY_PATH", ":memory:"),
         cors_origins=_env("CORS_ORIGINS", "*"),
         frontend_dist=_env("FRONTEND_DIST", "frontend/dist"),

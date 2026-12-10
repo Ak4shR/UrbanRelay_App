@@ -42,7 +42,14 @@ def batch(reports) -> list[Report]:
 
 @pytest.fixture
 def settings() -> Settings:
-    return Settings(enable_network_tools=False, feed_mode="off", react_max_incidents=2, max_critic_rounds=2)
+    # Deterministic: no network and no bundled facilities list (its data changes with each refresh).
+    return Settings(
+        enable_network_tools=False,
+        use_bundled_sites=False,
+        feed_mode="off",
+        react_max_incidents=2,
+        max_critic_rounds=2,
+    )
 
 
 class FakeProvider:
