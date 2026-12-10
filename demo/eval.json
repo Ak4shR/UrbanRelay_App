@@ -1,0 +1,83 @@
+{
+  "generated_at": "2026-12-10T19:44:58.201124+00:00",
+  "data": {
+    "reports_evaluated": 450,
+    "batches": 30,
+    "batch_size": 15,
+    "history_reports": 1063,
+    "window": [
+      "2026-11-18T12:23:00+00:00",
+      "2026-11-19T00:28:17+00:00"
+    ],
+    "truth_outcomes": {
+      "open": 247,
+      "repaired": 98,
+      "referred": 56,
+      "other": 15,
+      "not_found": 34
+    }
+  },
+  "llm": {
+    "providers": [
+      "offline rules"
+    ],
+    "stats": {}
+  },
+  "system": {
+    "metrics": {
+      "reports": 450,
+      "routing_accuracy": 1.0,
+      "duplicate_detection": {
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "support": 0,
+        "note": "source labels too few duplicates to score"
+      },
+      "crew_dispatches": 44,
+      "merged_reports": 47,
+      "dispatches_with_known_outcome": 30,
+      "dispatch_precision": 0.7667,
+      "wasted_dispatch_rate": 0.2333,
+      "actionability_auc": 0.4898,
+      "urgency_spearman": 0.0889,
+      "score_mean": 36.6051
+    },
+    "latency_s": {
+      "mean_per_batch": 0.238,
+      "max_per_batch": 0.749
+    },
+    "critic_revisions": 18,
+    "judge": {
+      "status": "skipped",
+      "reason": "no LLM API key configured"
+    }
+  },
+  "baseline": {
+    "name": "rules-only single pass",
+    "served_by": "rules-single-pass",
+    "metrics": {
+      "reports": 450,
+      "routing_accuracy": 1.0,
+      "duplicate_detection": {
+        "precision": null,
+        "recall": null,
+        "f1": null,
+        "support": 0,
+        "note": "source labels too few duplicates to score"
+      },
+      "crew_dispatches": 450,
+      "merged_reports": 0,
+      "dispatches_with_known_outcome": 188,
+      "dispatch_precision": 0.5213,
+      "wasted_dispatch_rate": 0.4787,
+      "actionability_auc": 0.4844,
+      "urgency_spearman": -0.083,
+      "score_mean": 29.2756
+    },
+    "judge": {
+      "status": "skipped",
+      "reason": "no LLM API key configured"
+    }
+  }
+}
