@@ -361,3 +361,41 @@ def test_llm_can_accept_free_text_the_rules_do_not_recognise(make_deps):
     out = {x["report_id"]: x for x in run_intake(deps, "R", dump([r, junk]))["intake"]}
     assert out["w1"]["valid"] and out["w1"]["category"] == "water_main_hydrant"
     assert not out["w2"]["valid"]
+
+
+UNFAMILIAR = [
+    "shops glass broken and glass pieces shattered on the footpath",
+    "Oil spill on the road",
+    "Someone dumped a mattress outside number 12",
+    "Vidrio roto en la acera",
+]
+
+
+def test_unfamiliar_reports_wait_for_a_person_and_are_not_merged(deps):
+    batch = [
+        Report(id=f"u{i}", created_at=utcnow(), text=t, descriptor=t, lat=40.75, lon=-73.98)
+        for i, t in enumerate(UNFAMILIAR)
+    ]
+    run, _, c, _, p = pipeline_until_priorities(deps, batch)
+    d = run_dispatcher(deps, run, c["incidents"], p["assessments"])
+    assert len(d["work_orders"]) == len(UNFAMILIAR)
+    for o in d["work_orders"]:
+        assert o["category"] == "other" and o["requires_approval"]
+        assert "unfamiliar" in o["approval_reason"]
+
+
+def test_unfamiliar_report_without_a_free_crew_still_needs_a_person(deps):
+    for crew in deps.store.crews.values():
+        crew.capacity = 0
+    r = Report(id="u", created_at=utcnow(), text=UNFAMILIAR[0], lat=40.75, lon=-73.98)
+    run, _, c, _, p = pipeline_until_priorities(deps, [r])
+    d = run_dispatcher(deps, run, c["incidents"], p["assessments"])
+    assert d["work_orders"][0]["status"] == "queued" and d["work_orders"][0]["requires_approval"]
+
+
+def test_messages_that_describe_nothing_are_rejected(deps):
+    batch = [
+        Report(id=str(i), created_at=utcnow(), text=t, lat=40.75, lon=-73.98)
+        for i, t in enumerate(["Hello, is anyone there? Just testing", "test 123", "???"])
+    ]
+    assert not any(x["valid"] for x in run_intake(deps, "R", dump(batch))["intake"])

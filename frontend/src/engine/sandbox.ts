@@ -16,6 +16,7 @@ import {
   SENSITIVE_SITES,
   SEVERE_HAZARDS,
   classify,
+  describesSomething,
   hazards as findHazards,
   instructionsFor,
   levelFor,
@@ -365,7 +366,8 @@ export class SandboxEngine {
     else if (!this.inServiceArea(r.lat as number, r.lon as number)) reject = "outside service area";
     const { category, confidence } = classify(r.complaint_type, r.descriptor, r.text);
     const hz = reject ? [] : findHazards(text);
-    if (!reject && category === "other" && !hz.length && !r.complaint_type) reject = NOT_A_FAULT;
+    // Unfamiliar wording is kept as "other", which a person must approve before a crew goes.
+    if (!reject && !describesSomething(`${r.complaint_type} ${text}`)) reject = NOT_A_FAULT;
     return {
       report_id: r.id,
       valid: !reject,
@@ -392,7 +394,8 @@ export class SandboxEngine {
       const addr = normAddr(r.address);
       const candidates = [...out.values(), ...[...this.incidents.values()].filter((i) => i.status !== "resolved" && i.status !== "rejected" && now - Date.parse(i.last_seen) < WINDOW_MS)];
       const match = candidates.find(
-        (i) => i.category === res.category && (haversine(lat, lon, i.lat, i.lon) <= RADIUS_M || (addr && normAddr(i.address) === addr)),
+        // Two unfamiliar reports at one spot may be different problems, so "other" is never merged.
+        (i) => res.category !== "other" && i.category === res.category && (haversine(lat, lon, i.lat, i.lon) <= RADIUS_M || (addr && normAddr(i.address) === addr)),
       );
       if (match) {
         const hz = [...new Set([...match.hazards, ...res.hazards])].sort();
@@ -540,6 +543,7 @@ export class SandboxEngine {
         .filter((o) => !o.ot || overtime.has(inc.id))
         .sort((x, y) => x.cost - y.cost);
       const pick = options[0];
+      const unknown = inc.category === "other";
       const base: WorkOrder = {
         id: this.id("WO"),
         run_id: runId,
@@ -567,11 +571,12 @@ export class SandboxEngine {
         served_by: SERVED,
       };
       if (!pick) {
-        orders.push({ ...base, requires_approval: a.level === "P1", approval_reason: a.level === "P1" ? "no qualified crew free" : null });
+        const held = a.level === "P1" || unknown;
+        orders.push({ ...base, requires_approval: held, approval_reason: held ? `no qualified crew free${unknown ? "; unfamiliar type of issue" : ""}` : null });
         continue;
       }
       load.set(pick.c.id, (load.get(pick.c.id) ?? 0) + 1);
-      const reasons: string[] = [];
+      const reasons: string[] = unknown ? ["unfamiliar type of issue"] : [];
       if (LEVEL_ORDER[a.level] <= LEVEL_ORDER[this.approvalLevel]) reasons.push(`${a.level} dispatch`);
       if (a.confidence < 0.55) reasons.push(`low confidence (${a.confidence.toFixed(2)})`);
       if (pick.ot) reasons.push("overtime slot authorised");

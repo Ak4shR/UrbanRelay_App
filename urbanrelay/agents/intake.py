@@ -119,6 +119,15 @@ def service_bbox(deps: Deps, pad: float = 0.35) -> tuple[float, float, float, fl
 
 
 NOT_A_FAULT = "not recognisable as an infrastructure fault"
+# Words that carry no information on their own. A report made only of these says nothing is wrong.
+FILLER = set(
+    "hi hello hey there test testing ok okay thanks thank you please yes no lol is are anyone someone just here you this my me it".split()
+)
+
+
+def describes_something(text: str) -> bool:
+    """False for greetings, tests and symbols. Unfamiliar wording still counts as a description."""
+    return any(w not in FILLER for w in re.findall(r"[^\W\d_]{2,}", text.lower()))
 
 
 def rules_intake(report: Report, reject: str | None) -> IntakeResult:
@@ -126,8 +135,8 @@ def rules_intake(report: Report, reject: str | None) -> IntakeResult:
         return IntakeResult(report_id=report.id, valid=False, reject_reason=reject, confidence=1.0)
     category, conf = rules_category(report)
     hazards = rules_hazards(f"{report.descriptor} {report.text}")
-    if category == "other" and not hazards and not report.complaint_type:
-        # Free text that names no known asset or hazard: ask for a clearer report instead of dispatching.
+    # Wording the rules do not know is kept as "other", which a person must approve before a crew goes.
+    if not describes_something(f"{report.complaint_type} {report.descriptor} {report.text}"):
         return IntakeResult(report_id=report.id, valid=False, reject_reason=NOT_A_FAULT, confidence=conf)
     summary = report.descriptor or report.text[:120] or report.complaint_type
     return IntakeResult(
@@ -154,7 +163,8 @@ class _LLMIntakeBatch(BaseModel):
 
 
 INTAKE_SYSTEM = f"""You are the intake agent of a city infrastructure repair dispatch system.
-For every report decide: is it a physical infrastructure fault; its category; hazard flags; severity 1-5
+For every report decide: is it a physical problem in a public place that a city crew could repair, clear or make
+safe (including debris, broken glass, spills and damaged street furniture); its category, or "other" if none fits; hazard flags; severity 1-5
 (5 = immediate danger to life); and a one-line neutral summary (max 20 words).
 Categories: {", ".join(CATEGORIES)}.
 Hazard flags (use only these): cave_in, exposed_wiring, open_manhole, water_main_break, signal_outage, flooding,
@@ -193,7 +203,7 @@ def run_intake(deps: Deps, run_id: str, reports: list[dict[str, Any]]) -> dict[s
                 report_ids=suspected,
             )
         )
-    # The model also gets free text the keyword rules could not place; hard validation failures never.
+    # The model also gets text the rules could not read (another script, slang); hard validation failures never.
     valid_ids = [
         rid
         for rid, res in results.items()

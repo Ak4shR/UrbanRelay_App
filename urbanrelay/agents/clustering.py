@@ -93,12 +93,15 @@ def run_clustering(
     incidents: list[Incident] = []
     merged_reports = 0
     for category, members in groups.items():
-        olds = [i for i in existing if i.category == category]
+        # Two unfamiliar reports at one spot may be different problems, so "other" is never merged.
+        olds = [] if category == "other" else [i for i in existing if i.category == category]
         points = [(by_id[m.report_id].lat, by_id[m.report_id].lon) for m in members]  # type: ignore[misc]
         points += [(i.lat, i.lon) for i in olds]
         addresses = [norm_address(by_id[m.report_id].address) for m in members]
         addresses += [norm_address(i.address) for i in olds]
-        labels = cluster_labels(points, addresses, radius)
+        labels = (
+            list(range(len(points))) if category == "other" else cluster_labels(points, addresses, radius)
+        )
 
         clusters: dict[int, list[int]] = defaultdict(list)
         for idx, label in enumerate(labels):

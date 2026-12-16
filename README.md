@@ -60,6 +60,7 @@ precedent, for example "reports like this at this spot were usually not found on
 | **Input** | Validates location, length and time; rate-limits; screens for text that tries to instruct the agents |
 | **Prompt injection** | A flagged report is still triaged by the rules, but its wording is never sent to a model |
 | **Output** | Every model reply must match a Pydantic schema, with one repair attempt; unknown hazard flags are dropped |
+| **Unfamiliar reports** | Wording the rules do not know goes to the model if there is one. If it still fits no category, a person decides before a crew goes |
 | **Authority** | Code, not the model, enforces safety floors, crew skills and capacity. The model cannot lower a critic's floor |
 | **Failure** | Gemini, then Groq, then rules. A circuit breaker skips a provider that keeps failing |
 | **Human** | P1, low-confidence and overtime dispatches wait for a supervisor, protected by `SUPERVISOR_TOKEN` |

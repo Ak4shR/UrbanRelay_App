@@ -226,7 +226,7 @@ export default function Composer({ pin, onPin, onClose, onSubmit, inServiceArea 
         {preview && (
           <div className="detect" aria-live="polite">
             {preview.unknown ? (
-              <span className="detect__unknown">Not recognised as a fault yet. Name what is broken.</span>
+              <span className="detect__unknown">New type of issue. A person will check it before a crew goes.</span>
             ) : (
               <>
                 <span className="detect__cat">

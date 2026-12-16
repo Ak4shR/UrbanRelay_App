@@ -75,8 +75,15 @@ imperative sentences: safety first (hazards), then the repair, then what to reco
 {SAFETY_PREAMBLE}"""
 
 
-def needs_approval(level: str, confidence: float, overtime: bool, deps: Deps) -> tuple[bool, str | None]:
+UNKNOWN_TYPE = "unfamiliar type of issue"
+
+
+def needs_approval(
+    level: str, confidence: float, overtime: bool, deps: Deps, category: str = ""
+) -> tuple[bool, str | None]:
     reasons = []
+    if category == "other":
+        reasons.append(UNKNOWN_TYPE)
     if LEVEL_ORDER[level] <= LEVEL_ORDER.get(deps.settings.approval_min_level, 1):
         reasons.append(f"{level} emergency dispatch")
     if confidence < deps.settings.approval_min_confidence:
@@ -159,15 +166,14 @@ def run_dispatcher(
                 "instructions": build_instructions(inc),
             }
             if c >= n_slots or cost[r, c] >= INFEASIBLE:
-                approval, reason = needs_approval(a.level, a.confidence, False, deps)
+                approval, reason = needs_approval(a.level, a.confidence, False, deps, inc.category)
+                held = a.level == "P1" or inc.category == "other"
                 orders.append(
                     WorkOrder(
                         id=new_id("WO"),
                         status="queued",
-                        requires_approval=approval and a.level == "P1",
-                        approval_reason="no qualified crew free - " + (reason or "queued")
-                        if a.level == "P1"
-                        else None,
+                        requires_approval=approval and held,
+                        approval_reason="no qualified crew free - " + (reason or "queued") if held else None,
                         **base,
                     )
                 )
@@ -175,7 +181,7 @@ def run_dispatcher(
             crew_id, is_ot = slots[c]
             crew = deps.store.crews[crew_id]
             dist = haversine_m(inc.lat, inc.lon, crew.lat, crew.lon)
-            approval, reason = needs_approval(a.level, a.confidence, is_ot, deps)
+            approval, reason = needs_approval(a.level, a.confidence, is_ot, deps, inc.category)
             orders.append(
                 WorkOrder(
                     id=new_id("WO"),
