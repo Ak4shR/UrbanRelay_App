@@ -216,10 +216,12 @@ export default function App() {
               speed={speed}
               onShow={showOnMap}
               onReport={() => setComposing(true)}
+              onScenario={(reports, id) => void submit(reports, id).catch(() => setComposing(true))}
             />
           ) : undefined
         }
         requestCount={tickets.length}
+        needsCode={mode === "live" && live.status?.approvals_protected === true}
         approvalNote={
           trying
             ? sandbox.autoApprove

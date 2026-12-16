@@ -47,13 +47,15 @@ interface Props {
   onTab: (t: Tab) => void;
   onSelect: (id: string) => void;
   live: boolean;
-  onDecide?: (runId: string, decisions: Decision[]) => Promise<void>;
+  onDecide?: (runId: string, decisions: Decision[], code?: string) => Promise<void>;
   evalUrl: string;
   /** "My requests" content; the tab only shows when this is given. */
   requests?: ReactNode;
   requestCount?: number;
   /** Explains who makes approval decisions when the person cannot. */
   approvalNote?: string;
+  /** The server asks for a supervisor access code before it accepts decisions. */
+  needsCode?: boolean;
 }
 
 export function LevelBadge({ level }: { level: Level | undefined }) {
@@ -135,7 +137,15 @@ export function statusText(s: OrderView["status"]): string {
 
 type Choice = "approve" | "reject" | "raise";
 
-function Approvals({ state, live, onDecide, onSelect, approvalNote }: Pick<Props, "state" | "live" | "onDecide" | "onSelect" | "approvalNote">) {
+function Approvals({
+  state,
+  live,
+  onDecide,
+  onSelect,
+  approvalNote,
+  needsCode,
+}: Pick<Props, "state" | "live" | "onDecide" | "onSelect" | "approvalNote" | "needsCode">) {
+  const [code, setCode] = useState("");
   const groups = useMemo(() => {
     const g: Record<string, OrderView[]> = {};
     for (const [id, run] of Object.entries(state.pending)) {
@@ -169,6 +179,7 @@ function Approvals({ state, live, onDecide, onSelect, approvalNote }: Pick<Props
             ? { work_order_id: o.id, decision: "override", level: "P1" }
             : { work_order_id: o.id, decision: c };
         }),
+        code.trim() || undefined,
       );
     } catch (e) {
       setError(e instanceof Error ? e.message : "Decisions were not sent.");
@@ -186,6 +197,12 @@ function Approvals({ state, live, onDecide, onSelect, approvalNote }: Pick<Props
         </p>
       )}
       {groups.length === 0 && <p className="empty">Nothing is waiting for a supervisor right now.</p>}
+      {needsCode && groups.length > 0 && (
+        <label className="code">
+          Supervisor access code
+          <input type="password" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} />
+        </label>
+      )}
       {groups.map(([runId, orders]) => (
         <section key={runId} className="approval">
           <ul>
@@ -220,7 +237,7 @@ function Approvals({ state, live, onDecide, onSelect, approvalNote }: Pick<Props
             ))}
           </ul>
           {live && (
-            <button className="btn btn--attention" disabled={busy === runId} onClick={() => send(runId, orders)}>
+            <button className="btn btn--attention" disabled={busy === runId || (needsCode && !code.trim())} onClick={() => send(runId, orders)}>
               <ClipboardCheck size={16} aria-hidden />
               {busy === runId ? "Sending decisions" : `Send ${orders.length} decision${orders.length === 1 ? "" : "s"}`}
             </button>
@@ -261,6 +278,7 @@ export default function SidePanel({
   requests,
   requestCount,
   approvalNote,
+  needsCode,
 }: Props) {
   const orders = useMemo(
     () =>
@@ -316,7 +334,7 @@ export default function SidePanel({
           ))}
         {tab === "requests" && requests}
         {tab === "approvals" && (
-          <Approvals state={state} live={live} onDecide={onDecide} onSelect={onSelect} approvalNote={approvalNote} />
+          <Approvals state={state} live={live} onDecide={onDecide} onSelect={onSelect} approvalNote={approvalNote} needsCode={needsCode} />
         )}
         {tab === "evaluation" && <EvalPanel url={evalUrl} />}
       </div>

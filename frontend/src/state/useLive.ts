@@ -62,10 +62,10 @@ export function useLive(apiBase: string, enabled: boolean) {
   }, [apiBase, enabled]);
 
   const decide = useCallback(
-    async (runId: string, decisions: Decision[]) => {
+    async (runId: string, decisions: Decision[], code?: string) => {
       const res = await fetch(`${apiBase}/api/runs/${encodeURIComponent(runId)}/decisions`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(code ? { Authorization: `Bearer ${code}` } : {}) },
         body: JSON.stringify(decisions.map((d) => ({ ...d, reviewer: "Supervisor (dashboard)" }))),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({})))?.detail ?? `Request failed (${res.status})`);
@@ -75,11 +75,15 @@ export function useLive(apiBase: string, enabled: boolean) {
 
   const submitReport = useCallback(
     async (body: { text: string; lat: number; lon: number; address?: string }) => {
-      const res = await fetch(`${apiBase}/api/reports`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
+      // One key for every attempt, so a lost reply cannot file the same report twice.
+      const key = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+      const send = () =>
+        fetch(`${apiBase}/api/reports`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+          body: JSON.stringify(body),
+        });
+      const res = await send().catch(() => send());
       if (!res.ok) {
         const detail = (await res.json().catch(() => ({})))?.detail;
         throw new Error(typeof detail === "string" ? detail : `Report was not accepted (${res.status})`);

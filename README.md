@@ -1,9 +1,9 @@
-# UrbanRelay
+# Multi-Agent Repair Dispatch
 
 **A LangGraph multi-agent system that takes real reports of urban infrastructure faults from intake to repair-crew dispatch.**
 
 Potholes, dark traffic signals, open manholes, running hydrants and fallen trees arrive as a stream of
-public service requests. Five agents share state to validate them, merge duplicates, gather evidence,
+public service requests. Five worker agents share state to validate them, merge duplicates, gather evidence,
 rank urgency and assign crews. A critic agent sends weak plans back for revision, and a human supervisor
 approves urgent dispatches. Everything is visible on a 3D map as it happens.
 
@@ -52,6 +52,19 @@ rule path, so the whole system (and CI) runs offline.
 **Memory.** Every finished incident is stored in a vector memory (hashed character n-gram embeddings in
 SQLite with cosine search). Older real requests seed it with their actual outcomes, so the agents learn from
 precedent, for example "reports like this at this spot were usually not found on inspection".
+
+## Guardrails
+
+| Layer | What it does |
+|---|---|
+| **Input** | Validates location, length and time; rate-limits; screens for text that tries to instruct the agents |
+| **Prompt injection** | A flagged report is still triaged by the rules, but its wording is never sent to a model |
+| **Output** | Every model reply must match a Pydantic schema, with one repair attempt; unknown hazard flags are dropped |
+| **Authority** | Code, not the model, enforces safety floors, crew skills and capacity. The model cannot lower a critic's floor |
+| **Failure** | Gemini, then Groq, then rules. A circuit breaker skips a provider that keeps failing |
+| **Human** | P1, low-confidence and overtime dispatches wait for a supervisor, protected by `SUPERVISOR_TOKEN` |
+
+The injection screen is pattern-based, so it will miss some attacks. That is why the authority layer exists.
 
 **Observability.** LangSmith traces every LangGraph run, agent and raw provider call when
 `LANGSMITH_TRACING=true`.
@@ -102,6 +115,20 @@ It then scores both against the repair records:
 - **Routing accuracy** against the responding agency
 - **LLM-as-judge** (1 to 5 on evidence, priority fit and actionability) when an API key is set
 
+Both systems see the same reports, and each gap gets a bootstrap 95% interval, so a difference is only claimed
+when it is larger than chance. From the run of 16 December 2026 on all 672 held-out requests:
+
+| | Multi-agent system | Simple rules, no agents | Reading |
+|---|---|---|---|
+| Crews sent | 309 | 672 | |
+| Dispatches that led to a repair | **56%** | 43% | Better (gap 8 to 17 points) |
+| Real faults that got a crew in the window | 82% | 100% | The cost of having a limited number of crews |
+| Urgency score separates real faults (AUC) | 0.60 | 0.65 | No clear difference |
+
+**Limits.** This run used the agents' rules, not a language model, so it says nothing yet about what the LLM adds.
+It covers one day in one city, crews are simulated, and approvals are granted automatically. Set the repository
+variable `EVAL_USE_LLM=true` with an API key to compare against a single LLM call and run the judge.
+
 The latest results are in [`reports/eval_report.md`](reports/eval_report.md) and the demo's Evaluation
 tab. The Streamlit dashboard (`streamlit run dashboard/app.py`) shows them alongside live work orders.
 
@@ -148,6 +175,9 @@ make api & make web
 | `MAX_CRITIC_ROUNDS` / `REACT_MAX_INCIDENTS` | `2` / `4` | Reflection depth and how many incidents get a ReAct loop per batch |
 | `ENABLE_NETWORK_TOOLS` | `true` | Weather and OpenStreetMap lookups |
 | `LANGSMITH_TRACING` / `LANGSMITH_API_KEY` | `false` | Tracing |
+| `SUPERVISOR_TOKEN` | none | Access code for approvals. **Set this on any public deployment** |
+| `INBOUND_WEBHOOK_SECRET` | none | Turns on the signed report webhook |
+| `OUTBOUND_WEBHOOK_URL` / `OUTBOUND_WEBHOOK_SECRET` | none | Where to send approval and dispatch events |
 
 ## API
 
@@ -155,16 +185,27 @@ make api & make web
 |---|---|---|
 | GET | `/api/health`, `/api/status`, `/api/state` | Health, engine status, full snapshot |
 | GET | `/api/stream` | Server-Sent Events: every agent decision as it happens |
-| POST | `/api/reports` | Submit a citizen report (validated, rate-limited) |
+| POST | `/api/reports` | Submit a citizen report (validated, rate-limited, safe to retry with an `Idempotency-Key`) |
+| POST | `/api/webhooks/reports` | Another system pushes a report (signed) |
 | GET | `/api/approvals` | Work orders waiting for a supervisor |
-| POST | `/api/runs/{run_id}/decisions` | Approve, reject or override, which resumes the paused graph |
+| POST | `/api/runs/{run_id}/decisions` | Approve, reject or override, which resumes the paused graph (needs the supervisor token if set) |
 | GET | `/api/work-orders`, `/api/crews`, `/api/eval` | Orders, crews, latest evaluation |
+
+### Webhooks
+
+**In:** `POST /api/webhooks/reports` takes `{external_id, text, lat, lon, address}`. Send `X-Timestamp` (Unix seconds) and
+`X-Signature-256: sha256=HMAC(secret, timestamp + "." + body)`. Requests older than five minutes are refused, and a
+repeated `external_id` returns the first answer instead of filing the fault twice.
+
+**Out:** set `OUTBOUND_WEBHOOK_URL` (an n8n webhook, for example) to receive `approval_required` and
+`work_orders_committed` events. They are signed the same way, retried up to three times, and carry an `X-Webhook-Id`
+so the receiver can ignore repeats.
 
 The MCP tool server also runs standalone over stdio: `urbanrelay-mcp`.
 
 ## Tests
 
-`pytest` covers data normalisation, every agent (including LLM, ReAct and failure paths), the provider
+`pytest` covers prompt injection, supervisor access, safe retries and signed webhooks, along with data normalisation, every agent (including LLM, ReAct and failure paths), the provider
 adapters, the router's fallback and circuit breaker, the MCP tools, the full LangGraph run with critic
 revisions and interrupt/resume, the API (validation, rate limiting, approvals), the evaluation harness and
 the dashboard. `npm test` covers the browser engine (full runs, critic loop, approvals, queueing, tool failures), its

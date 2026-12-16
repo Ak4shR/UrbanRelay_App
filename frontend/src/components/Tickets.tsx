@@ -2,6 +2,8 @@ import { Crosshair, MapPinPlus } from "lucide-react";
 import { CATEGORY_HEX } from "../lib/colors";
 import { STAGE_LABEL, ticketView } from "../lib/tickets";
 import type { State } from "../state/reducer";
+import type { NewReport } from "../engine/sandbox";
+import { SCENARIOS } from "./Composer";
 import { LevelBadge } from "./SidePanel";
 
 interface Props {
@@ -11,13 +13,29 @@ interface Props {
   speed: number;
   onShow: (incidentId: string | null, lat?: number, lon?: number) => void;
   onReport: () => void;
+  onScenario: (reports: NewReport[], scenario: string) => void;
 }
 
-export default function Tickets({ state, tickets, now, speed, onShow, onReport }: Props) {
+/** The quickest ways to see the critic, duplicate merging and priority routing at work. */
+const STARTERS = ["manhole-school", "pothole-neighbours", "water-main"];
+
+export default function Tickets({ state, tickets, now, speed, onShow, onReport, onScenario }: Props) {
   if (!tickets.length) {
     return (
       <div className="tickets-empty">
-        <p>You haven't reported anything yet. File a fault and follow it from intake to repair.</p>
+        <h2>See the agents work on a fault</h2>
+        <p>Pick an example, then watch it go from report to repair. You approve the urgent ones.</p>
+        <ul className="scenarios">
+          {SCENARIOS.filter((s) => STARTERS.includes(s.id)).map((s) => (
+            <li key={s.id}>
+              <button className="scenario" data-starter={s.id} onClick={() => onScenario(s.reports, s.id)}>
+                <span>{s.label}</span>
+                <small>{s.what}</small>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <p className="fine">Or describe your own:</p>
         <button className="btn btn--attention" onClick={onReport}>
           <MapPinPlus size={16} aria-hidden /> Report a fault
         </button>

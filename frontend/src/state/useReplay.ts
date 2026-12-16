@@ -7,6 +7,7 @@ const DELAY: Record<EventKind, number> = {
   run_started: 1500,
   reports_ingested: 600,
   intake_done: 900,
+  intake_flagged: 900,
   incidents_formed: 1200,
   tool_call: 80,
   context_ready: 200,
