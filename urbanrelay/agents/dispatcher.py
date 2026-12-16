@@ -224,6 +224,7 @@ def run_dispatcher(
                 event(run_id, "dispatcher", "error", f"LLM instructions failed, templates used: {exc}"[:300])
             )
 
+    deps.store.drop_stale_queued({o.incident_id for o in orders}, keep_run=run_id)
     deps.store.put_work_orders(orders)
     assigned = [o for o in orders if o.crew_id]
     queued = [o for o in orders if not o.crew_id]

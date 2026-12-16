@@ -695,7 +695,7 @@ export class SandboxEngine {
     const crew = this.crews.find((c) => c.id === crewId);
     if (!crew) return;
     const queued = [...this.orders.values()]
-      .filter((o) => o.status === "queued" && crew.skills.includes(o.category))
+      .filter((o) => o.status === "queued" && (o.reviewer || !o.requires_approval) && crew.skills.includes(o.category))
       .sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level] || b.score - a.score)[0];
     if (!queued) return;
     if ((this.crewLoad().get(crewId) ?? 0) >= crew.capacity) return;

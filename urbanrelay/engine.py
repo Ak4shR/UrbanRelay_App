@@ -237,6 +237,17 @@ class Engine:
                     work_orders=[w.model_dump(mode="json") for w in done],
                 )
             )
+        sent = self.store.assign_queued()
+        if sent:
+            self.bus.publish(
+                event(
+                    "sim",
+                    "dispatcher",
+                    "work_orders_committed",
+                    f"{len(sent)} queued job(s) sent to crews that are free again.",
+                    work_orders=[w.model_dump(mode="json") for w in sent],
+                )
+            )
 
     # ------------------------------------------------------------------ runs
     async def process(self, reports: list[Report]) -> str:
@@ -361,5 +372,6 @@ class Engine:
             "runs": len(self.store.runs),
             "network_tools": self.settings.enable_network_tools,
             "tool_health": self.tool_health(),
+            "approvals_protected": bool(self.settings.supervisor_token),
             "started_at": self.started_at.isoformat(),
         }
