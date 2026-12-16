@@ -13,6 +13,7 @@ from urbanrelay.agents.deps import SAFETY_PREAMBLE, Deps
 from urbanrelay.geo import valid_coords
 from urbanrelay.llm.base import LLMError
 from urbanrelay.models import CATEGORIES, Category, IntakeResult, Report, event, utcnow
+from urbanrelay.security import looks_like_injection
 from urbanrelay.tracing import traceable
 
 MAX_TEXT = 600
@@ -166,13 +167,38 @@ def run_intake(deps: Deps, run_id: str, reports: list[dict[str, Any]]) -> dict[s
     parsed = [Report.model_validate(r) for r in reports]
     bbox = service_bbox(deps)
     results: dict[str, IntakeResult] = {}
+    suspected: list[str] = []
     for r in parsed:
         r.text = r.text[:MAX_TEXT]
         results[r.id] = rules_intake(r, validate_report(r, bbox))
+        if looks_like_injection(f"{r.text} {r.descriptor} {r.address}"):
+            # The rules still triage the fault, but no model ever sees the reporter's wording.
+            suspected.append(r.id)
+            base = results[r.id]
+            label = base.category.replace("_", " ")
+            results[r.id] = base.model_copy(
+                update={"injection_suspected": True, "summary": f"{label} report (wording withheld)"}
+            )
+            r.text = r.descriptor = f"{label} report (wording withheld)"
+            r.address = ""
 
     events: list[dict[str, Any]] = []
+    if suspected:
+        events.append(
+            event(
+                run_id,
+                "intake",
+                "intake_flagged",
+                f"{len(suspected)} report(s) tried to instruct the agents; handled by rules only.",
+                report_ids=suspected,
+            )
+        )
     # The model also gets free text the keyword rules could not place; hard validation failures never.
-    valid_ids = [rid for rid, res in results.items() if res.valid or res.reject_reason == NOT_A_FAULT]
+    valid_ids = [
+        rid
+        for rid, res in results.items()
+        if not res.injection_suspected and (res.valid or res.reject_reason == NOT_A_FAULT)
+    ]
     if deps.llm.available and valid_ids:
         payload = [
             {"report_id": r.id, "text": r.text, "type": r.complaint_type, "detail": r.descriptor}
@@ -185,7 +211,7 @@ def run_intake(deps: Deps, run_id: str, reports: list[dict[str, Any]]) -> dict[s
             )
             for item in batch.items:
                 base = results.get(item.report_id)
-                if base is None or (not base.valid and base.reject_reason != NOT_A_FAULT):
+                if item.report_id not in valid_ids or base is None:
                     continue  # never let the model resurrect a report that failed hard validation
                 rule_hazards = set(base.hazards)
                 hazards = sorted(rule_hazards | {h for h in item.hazards if h in HAZARD_FLAGS})
@@ -219,4 +245,7 @@ def run_intake(deps: Deps, run_id: str, reports: list[dict[str, Any]]) -> dict[s
             results=[r.model_dump(mode="json") for r in results.values()],
         )
     )
-    return {"intake": [r.model_dump(mode="json") for r in results.values()], "events": events}
+    out: dict[str, Any] = {"intake": [r.model_dump(mode="json") for r in results.values()], "events": events}
+    if suspected:
+        out["reports"] = [r.model_dump(mode="json") for r in parsed]
+    return out

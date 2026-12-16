@@ -16,3 +16,5 @@ services:
         sync: false
       - key: LANGSMITH_API_KEY
         sync: false
+      - key: SUPERVISOR_TOKEN
+        generateValue: true

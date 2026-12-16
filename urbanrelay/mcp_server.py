@@ -16,6 +16,7 @@ from urbanrelay.data.sources import parse_ts
 from urbanrelay.geo import valid_coords
 from urbanrelay.memory import VectorMemory
 from urbanrelay.models import CATEGORIES
+from urbanrelay.security import looks_like_injection
 from urbanrelay.store import Store
 from urbanrelay.tools.external import CriticalSitesService, WeatherService
 
@@ -86,7 +87,11 @@ def build_mcp_server(ctx: ToolContext) -> MCPServer:
         return {
             "count": len(history),
             "recent": [
-                {"created_at": r.created_at.isoformat(), "type": r.complaint_type, "detail": r.descriptor}
+                {
+                    "created_at": r.created_at.isoformat(),
+                    "type": r.complaint_type,
+                    "detail": "" if looks_like_injection(r.descriptor) else r.descriptor,
+                }
                 for r in history[-5:]
             ],
         }

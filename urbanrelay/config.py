@@ -72,6 +72,12 @@ class Settings(BaseModel):
     cors_origins: str = "*"
     frontend_dist: str = "frontend/dist"
 
+    # Security. With no supervisor token set, anyone who can reach the API can decide approvals.
+    supervisor_token: str = ""
+    inbound_webhook_secret: str = ""  # enables POST /api/webhooks/reports
+    outbound_webhook_url: str = ""
+    outbound_webhook_secret: str = ""
+
     @property
     def llm_enabled(self) -> bool:
         return bool(self.gemini_api_key or self.groq_api_key)
@@ -106,4 +112,8 @@ def get_settings() -> Settings:
         memory_path=_env("MEMORY_PATH", ":memory:"),
         cors_origins=_env("CORS_ORIGINS", "*"),
         frontend_dist=_env("FRONTEND_DIST", "frontend/dist"),
+        supervisor_token=_env("SUPERVISOR_TOKEN"),
+        inbound_webhook_secret=_env("INBOUND_WEBHOOK_SECRET"),
+        outbound_webhook_url=_env("OUTBOUND_WEBHOOK_URL"),
+        outbound_webhook_secret=_env("OUTBOUND_WEBHOOK_SECRET"),
     )

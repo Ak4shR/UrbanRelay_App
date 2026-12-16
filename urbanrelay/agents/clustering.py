@@ -20,6 +20,7 @@ from urbanrelay.agents.deps import Deps
 from urbanrelay.agents.intake import rules_severity
 from urbanrelay.geo import centroid, haversine_m
 from urbanrelay.models import CATEGORY_LABELS, Incident, IntakeResult, Report, event, new_id
+from urbanrelay.security import looks_like_injection
 from urbanrelay.tracing import traceable
 
 
@@ -55,7 +56,10 @@ def cluster_labels(points: list[tuple[float, float]], addresses: list[str], radi
 
 
 def _summary(category: str, reports: list[Report], address: str) -> str:
-    details = sorted({r.descriptor for r in reports if r.descriptor})
+    # Reports joined from earlier batches carry their raw wording, so screen it again here.
+    details = sorted(
+        {r.descriptor for r in reports if r.descriptor and not looks_like_injection(r.descriptor)}
+    )
     what = ", ".join(details[:3]) or CATEGORY_LABELS.get(category, category)
     where = f" at {address}" if address else ""
     count = f"{len(reports)} reports" if len(reports) > 1 else "1 report"
