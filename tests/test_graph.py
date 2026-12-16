@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import timedelta
 
 import pytest
 from conftest import FakeProvider
@@ -13,6 +14,7 @@ from urbanrelay.engine import Engine  # noqa: E402
 from urbanrelay.llm.base import LLMResponse  # noqa: E402
 from urbanrelay.llm.router import LLMRouter  # noqa: E402
 from urbanrelay.memory import VectorMemory  # noqa: E402
+from urbanrelay.models import WorkOrder, utcnow  # noqa: E402
 from urbanrelay.store import Store  # noqa: E402
 
 
@@ -154,3 +156,40 @@ def test_replay_feed_loops(settings, history, batch):
 
     out = asyncio.run(go())
     assert [r.id for r in out] == [f"{batch[0].id}-c1", f"{batch[1].id}-c1"]
+
+
+def test_freed_crews_take_queued_jobs_in_priority_order(settings, history):
+    eng = make_engine(settings, history)
+    crew = next(iter(eng.store.crews.values()))
+    for c in eng.store.crews.values():
+        c.capacity = 1 if c is crew else 0
+
+    def order(oid, level, status="queued", **kw):
+        wo = WorkOrder(
+            id=oid,
+            run_id="R",
+            incident_id=f"I-{oid}",
+            category=crew.skills[0],
+            department=crew.department,
+            level=level,
+            score=10,
+            lat=crew.lat,
+            lon=crew.lon,
+            status=status,
+            **kw,
+        )
+        eng.store.work_orders[oid] = wo
+        return wo
+
+    working = order("busy", "P2", "dispatched", crew_id=crew.id, eta_minutes=1)
+    later, sooner = order("later", "P4"), order("sooner", "P2")
+    unapproved = order("unapproved", "P1", requires_approval=True)
+    assert eng.store.assign_queued() == []  # the only crew is busy
+
+    working.created_at = utcnow() - timedelta(days=1)
+    asyncio.run(eng.tick_simulation())
+    assert working.status == "completed"
+    assert sooner.status == "dispatched" and sooner.crew_id == crew.id
+    assert later.status == "queued"  # one slot, so the less urgent job keeps waiting
+    assert unapproved.status == "queued" and unapproved.crew_id is None
+    assert any(e["message"].startswith("1 queued job") for e in eng.store.recent_events)

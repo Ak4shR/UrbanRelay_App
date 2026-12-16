@@ -20,6 +20,7 @@ from urbanrelay.agents.deps import Deps
 from urbanrelay.agents.intake import rules_severity
 from urbanrelay.geo import centroid, haversine_m
 from urbanrelay.models import CATEGORY_LABELS, Incident, IntakeResult, Report, event, new_id
+from urbanrelay.security import looks_like_injection
 from urbanrelay.tracing import traceable
 
 
@@ -55,7 +56,10 @@ def cluster_labels(points: list[tuple[float, float]], addresses: list[str], radi
 
 
 def _summary(category: str, reports: list[Report], address: str) -> str:
-    details = sorted({r.descriptor for r in reports if r.descriptor})
+    # Reports joined from earlier batches carry their raw wording, so screen it again here.
+    details = sorted(
+        {r.descriptor for r in reports if r.descriptor and not looks_like_injection(r.descriptor)}
+    )
     what = ", ".join(details[:3]) or CATEGORY_LABELS.get(category, category)
     where = f" at {address}" if address else ""
     count = f"{len(reports)} reports" if len(reports) > 1 else "1 report"
@@ -89,12 +93,15 @@ def run_clustering(
     incidents: list[Incident] = []
     merged_reports = 0
     for category, members in groups.items():
-        olds = [i for i in existing if i.category == category]
+        # Two unfamiliar reports at one spot may be different problems, so "other" is never merged.
+        olds = [] if category == "other" else [i for i in existing if i.category == category]
         points = [(by_id[m.report_id].lat, by_id[m.report_id].lon) for m in members]  # type: ignore[misc]
         points += [(i.lat, i.lon) for i in olds]
         addresses = [norm_address(by_id[m.report_id].address) for m in members]
         addresses += [norm_address(i.address) for i in olds]
-        labels = cluster_labels(points, addresses, radius)
+        labels = (
+            list(range(len(points))) if category == "other" else cluster_labels(points, addresses, radius)
+        )
 
         clusters: dict[int, list[int]] = defaultdict(list)
         for idx, label in enumerate(labels):

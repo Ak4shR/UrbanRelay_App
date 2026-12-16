@@ -105,6 +105,23 @@ describe("in-browser engine", () => {
     eng.dispose();
   });
 
+  it("sends unfamiliar wording to a person instead of rejecting it", async () => {
+    const { eng, box } = rig();
+    const { reportIds, done } = eng.submit([
+      { text: "shops glass broken and glass pieces shattered on the footpath", lat: 40.75, lon: -73.98 },
+      { text: "Oil spill on the road", lat: 40.75, lon: -73.98 },
+    ]);
+    await until(() => eng.pendingRuns().length === 1);
+    const orders = Object.values(box.s.orders);
+    expect(orders).toHaveLength(2);
+    expect(orders.every((o) => o.status === "pending_approval" && o.approval_reason?.includes("unfamiliar"))).toBe(true);
+    eng.decide(eng.pendingRuns()[0], orders.map((o) => ({ work_order_id: o.id, decision: "approve" as const })));
+    await done;
+    expect(reportIds.every((id) => box.s.reports[id].intake?.valid)).toBe(true);
+    expect(Object.values(box.s.orders).every((o) => o.status === "dispatched" || o.status === "completed")).toBe(true);
+    eng.dispose();
+  });
+
   it("respects a supervisor rejection and override", async () => {
     const { eng, box } = rig();
     const a = eng.submit([{ text: "Water main break, road flooding", lat: 40.759, lon: -73.985 }]);

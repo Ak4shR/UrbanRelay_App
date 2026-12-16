@@ -43,8 +43,8 @@ export function TopBar({
           <circle cx="16" cy="20" r="3" fill="#e5322d" />
         </svg>
         <div>
-          <h1>UrbanRelay</h1>
-          <p>Agents triage real city repair requests and send crews</p>
+          <h1>Repair Dispatch</h1>
+          <p>Six agents triage real city repair requests and send crews</p>
         </div>
       </div>
       <dl className="figures">
@@ -59,10 +59,12 @@ export function TopBar({
         {view && onView ? (
           <div className="seg seg--view" role="radiogroup" aria-label="What to do">
             <button role="radio" aria-checked={view === "try"} className={view === "try" ? "on" : ""} onClick={() => onView("try")} title={modeDetail}>
-              Try it yourself
+              <span className="seg__long">Try it yourself</span>
+              <span className="seg__short" aria-hidden>Try it</span>
             </button>
             <button role="radio" aria-checked={view === "watch"} className={view === "watch" ? "on" : ""} onClick={() => onView("watch")}>
-              Watch a recorded run
+              <span className="seg__long">Watch a recorded run</span>
+              <span className="seg__short" aria-hidden>Watch</span>
             </button>
           </div>
         ) : (

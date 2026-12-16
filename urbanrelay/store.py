@@ -10,7 +10,7 @@ from importlib import resources
 from typing import Any
 
 from urbanrelay.geo import haversine_m, travel_minutes
-from urbanrelay.models import Crew, Incident, Report, WorkOrder, utcnow
+from urbanrelay.models import LEVEL_ORDER, Crew, Incident, Report, WorkOrder, utcnow
 
 ACTIVE_ORDER_STATES = {"proposed", "pending_approval", "approved", "dispatched"}
 # Typical on-site job duration by category (minutes); used to free crews in the simulation.
@@ -43,6 +43,7 @@ class Store:
         self.work_orders: dict[str, WorkOrder] = {}
         self.runs: dict[str, dict[str, Any]] = {}
         self.history_days = history_days
+        self.clock_offset = timedelta(0)
         self.recent_events: deque[dict[str, Any]] = deque(maxlen=3000)
 
     # ---------- history & reports ----------
@@ -125,6 +126,10 @@ class Store:
             ]:
                 del self.work_orders[wid]
 
+    def now(self) -> datetime:
+        """Wall-clock time, plus any offset set by the evaluation when it replays past reports."""
+        return utcnow() + self.clock_offset
+
     def crew_load(self, exclude_run: str | None = None) -> dict[str, int]:
         with self._lock:
             load = dict.fromkeys(self.crews, 0)
@@ -162,11 +167,57 @@ class Store:
                 if wo.status != "dispatched":
                     continue
                 minutes = (wo.eta_minutes or 30) + JOB_MINUTES.get(wo.category, 60)
-                if (now - wo.created_at).total_seconds() * sim_speed / 60.0 >= minutes:
+                if (now - (wo.dispatched_at or wo.created_at)).total_seconds() * sim_speed / 60.0 >= minutes:
                     wo.status = "completed"
                     self.incident_status[wo.incident_id] = "resolved"
                     done.append(wo)
         return done
+
+    def assign_queued(self) -> list[WorkOrder]:
+        """Give free crews the queued jobs they are qualified for, most urgent first, nearest crew first.
+
+        Jobs still waiting for a supervisor's decision are left alone.
+        """
+        sent: list[WorkOrder] = []
+        with self._lock:
+            busy = {w.incident_id for w in self.work_orders.values() if w.status in ACTIVE_ORDER_STATES}
+            waiting = [
+                w
+                for w in self.work_orders.values()
+                if w.status == "queued" and (w.reviewer or not w.requires_approval)
+            ]
+            waiting.sort(key=lambda w: (LEVEL_ORDER[w.level], -w.score, w.created_at))
+            load = self.crew_load()
+            for wo in waiting:
+                if wo.incident_id in busy or self.incident_status.get(wo.incident_id) == "resolved":
+                    continue
+                free = [c for c in self.crews.values() if wo.category in c.skills and load[c.id] < c.capacity]
+                if not free:
+                    continue
+                crew = min(
+                    free,
+                    key=lambda c: travel_minutes(haversine_m(wo.lat, wo.lon, c.lat, c.lon), c.speed_kmh),
+                )
+                dist = haversine_m(wo.lat, wo.lon, crew.lat, crew.lon)
+                wo.crew_id, wo.crew_name = crew.id, crew.name
+                wo.eta_minutes = round(travel_minutes(dist, crew.speed_kmh), 1)
+                wo.distance_km = round(dist / 1000, 2)
+                wo.status, wo.dispatched_at = "dispatched", self.now()
+                load[crew.id] += 1
+                busy.add(wo.incident_id)
+                self.incident_status[wo.incident_id] = "assigned"
+                sent.append(wo)
+        return sent
+
+    def drop_stale_queued(self, incident_ids: set[str], keep_run: str) -> None:
+        """A newer plan for an incident replaces the job an earlier run left in the queue."""
+        with self._lock:
+            for oid in [
+                w.id
+                for w in self.work_orders.values()
+                if w.status == "queued" and w.incident_id in incident_ids and w.run_id != keep_run
+            ]:
+                del self.work_orders[oid]
 
     # ---------- snapshot ----------
     def snapshot(self, max_reports: int = 800) -> dict[str, Any]:

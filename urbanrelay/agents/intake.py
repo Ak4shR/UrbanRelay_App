@@ -13,6 +13,7 @@ from urbanrelay.agents.deps import SAFETY_PREAMBLE, Deps
 from urbanrelay.geo import valid_coords
 from urbanrelay.llm.base import LLMError
 from urbanrelay.models import CATEGORIES, Category, IntakeResult, Report, event, utcnow
+from urbanrelay.security import looks_like_injection
 from urbanrelay.tracing import traceable
 
 MAX_TEXT = 600
@@ -118,6 +119,15 @@ def service_bbox(deps: Deps, pad: float = 0.35) -> tuple[float, float, float, fl
 
 
 NOT_A_FAULT = "not recognisable as an infrastructure fault"
+# Words that carry no information on their own. A report made only of these says nothing is wrong.
+FILLER = set(
+    "hi hello hey there test testing ok okay thanks thank you please yes no lol is are anyone someone just here you this my me it".split()
+)
+
+
+def describes_something(text: str) -> bool:
+    """False for greetings, tests and symbols. Unfamiliar wording still counts as a description."""
+    return any(w not in FILLER for w in re.findall(r"[^\W\d_]{2,}", text.lower()))
 
 
 def rules_intake(report: Report, reject: str | None) -> IntakeResult:
@@ -125,8 +135,8 @@ def rules_intake(report: Report, reject: str | None) -> IntakeResult:
         return IntakeResult(report_id=report.id, valid=False, reject_reason=reject, confidence=1.0)
     category, conf = rules_category(report)
     hazards = rules_hazards(f"{report.descriptor} {report.text}")
-    if category == "other" and not hazards and not report.complaint_type:
-        # Free text that names no known asset or hazard: ask for a clearer report instead of dispatching.
+    # Wording the rules do not know is kept as "other", which a person must approve before a crew goes.
+    if not describes_something(f"{report.complaint_type} {report.descriptor} {report.text}"):
         return IntakeResult(report_id=report.id, valid=False, reject_reason=NOT_A_FAULT, confidence=conf)
     summary = report.descriptor or report.text[:120] or report.complaint_type
     return IntakeResult(
@@ -153,7 +163,8 @@ class _LLMIntakeBatch(BaseModel):
 
 
 INTAKE_SYSTEM = f"""You are the intake agent of a city infrastructure repair dispatch system.
-For every report decide: is it a physical infrastructure fault; its category; hazard flags; severity 1-5
+For every report decide: is it a physical problem in a public place that a city crew could repair, clear or make
+safe (including debris, broken glass, spills and damaged street furniture); its category, or "other" if none fits; hazard flags; severity 1-5
 (5 = immediate danger to life); and a one-line neutral summary (max 20 words).
 Categories: {", ".join(CATEGORIES)}.
 Hazard flags (use only these): cave_in, exposed_wiring, open_manhole, water_main_break, signal_outage, flooding,
@@ -166,13 +177,38 @@ def run_intake(deps: Deps, run_id: str, reports: list[dict[str, Any]]) -> dict[s
     parsed = [Report.model_validate(r) for r in reports]
     bbox = service_bbox(deps)
     results: dict[str, IntakeResult] = {}
+    suspected: list[str] = []
     for r in parsed:
         r.text = r.text[:MAX_TEXT]
         results[r.id] = rules_intake(r, validate_report(r, bbox))
+        if looks_like_injection(f"{r.text} {r.descriptor} {r.address}"):
+            # The rules still triage the fault, but no model ever sees the reporter's wording.
+            suspected.append(r.id)
+            base = results[r.id]
+            label = base.category.replace("_", " ")
+            results[r.id] = base.model_copy(
+                update={"injection_suspected": True, "summary": f"{label} report (wording withheld)"}
+            )
+            r.text = r.descriptor = f"{label} report (wording withheld)"
+            r.address = ""
 
     events: list[dict[str, Any]] = []
-    # The model also gets free text the keyword rules could not place; hard validation failures never.
-    valid_ids = [rid for rid, res in results.items() if res.valid or res.reject_reason == NOT_A_FAULT]
+    if suspected:
+        events.append(
+            event(
+                run_id,
+                "intake",
+                "intake_flagged",
+                f"{len(suspected)} report(s) tried to instruct the agents; handled by rules only.",
+                report_ids=suspected,
+            )
+        )
+    # The model also gets text the rules could not read (another script, slang); hard validation failures never.
+    valid_ids = [
+        rid
+        for rid, res in results.items()
+        if not res.injection_suspected and (res.valid or res.reject_reason == NOT_A_FAULT)
+    ]
     if deps.llm.available and valid_ids:
         payload = [
             {"report_id": r.id, "text": r.text, "type": r.complaint_type, "detail": r.descriptor}
@@ -185,7 +221,7 @@ def run_intake(deps: Deps, run_id: str, reports: list[dict[str, Any]]) -> dict[s
             )
             for item in batch.items:
                 base = results.get(item.report_id)
-                if base is None or (not base.valid and base.reject_reason != NOT_A_FAULT):
+                if item.report_id not in valid_ids or base is None:
                     continue  # never let the model resurrect a report that failed hard validation
                 rule_hazards = set(base.hazards)
                 hazards = sorted(rule_hazards | {h for h in item.hazards if h in HAZARD_FLAGS})
@@ -219,4 +255,7 @@ def run_intake(deps: Deps, run_id: str, reports: list[dict[str, Any]]) -> dict[s
             results=[r.model_dump(mode="json") for r in results.values()],
         )
     )
-    return {"intake": [r.model_dump(mode="json") for r in results.values()], "events": events}
+    out: dict[str, Any] = {"intake": [r.model_dump(mode="json") for r in results.values()], "events": events}
+    if suspected:
+        out["reports"] = [r.model_dump(mode="json") for r in parsed]
+    return out

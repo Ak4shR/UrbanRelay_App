@@ -76,6 +76,13 @@ export function classify(complaintType: string, descriptor: string, text: string
   return { category: "other", confidence: 0.4 };
 }
 
+const FILLER = new Set("hi hello hey there test testing ok okay thanks thank you please yes no lol is are anyone someone just here you this my me it".split(" "));
+
+/** False for greetings, tests and symbols. Unfamiliar wording still counts as a description. */
+export function describesSomething(text: string): boolean {
+  return (text.toLowerCase().match(/\p{L}{2,}/gu) ?? []).some((w) => !FILLER.has(w));
+}
+
 export function hazards(text: string): string[] {
   const t = text.toLowerCase();
   return HAZARD_PATTERNS.filter(([re]) => re.test(t)).map(([, flag]) => flag);

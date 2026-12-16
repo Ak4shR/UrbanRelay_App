@@ -24,6 +24,7 @@ export type EventKind =
   | "run_started"
   | "reports_ingested"
   | "intake_done"
+  | "intake_flagged"
   | "incidents_formed"
   | "tool_call"
   | "context_ready"

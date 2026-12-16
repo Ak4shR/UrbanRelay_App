@@ -122,6 +122,7 @@ class IntakeResult(BaseModel):
     severity: int = Field(default=2, ge=1, le=5)
     summary: str = ""
     confidence: float = Field(default=0.7, ge=0, le=1)
+    injection_suspected: bool = False
     served_by: str = "rules"
 
 
@@ -241,6 +242,7 @@ class WorkOrder(BaseModel):
     review_note: str | None = None
     critic_notes: list[str] = Field(default_factory=list)
     created_at: datetime = Field(default_factory=utcnow)
+    dispatched_at: datetime | None = None
     served_by: str = "rules"
 
 
@@ -274,6 +276,7 @@ EventKind = Literal[
     "run_started",
     "reports_ingested",
     "intake_done",
+    "intake_flagged",
     "incidents_formed",
     "tool_call",
     "context_ready",

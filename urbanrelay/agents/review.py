@@ -86,6 +86,7 @@ def commit(
     for wo in orders:
         if wo.status == "approved":
             wo.status = "dispatched"
+            wo.dispatched_at = deps.store.now()
     deps.store.put_work_orders(orders)
     by_inc = {o.incident_id: o for o in orders}
     memory_items = []

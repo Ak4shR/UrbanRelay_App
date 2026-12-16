@@ -4,17 +4,18 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import time
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
+from fastapi import BackgroundTasks, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator
 from sse_starlette.sse import EventSourceResponse
 
 from urbanrelay import __version__
@@ -22,8 +23,12 @@ from urbanrelay.config import get_settings
 from urbanrelay.engine import Engine
 from urbanrelay.geo import valid_coords
 from urbanrelay.models import ApprovalDecision, Report, new_id, utcnow
+from urbanrelay.security import IdempotencyCache, bearer_matches, verify_signature
+from urbanrelay.webhooks import WebhookSender
 
 EVAL_REPORT = Path("reports/eval_report.json")
+MAX_WEBHOOK_BYTES = 16_384
+log = logging.getLogger(__name__)
 
 
 class CitizenReport(BaseModel):
@@ -39,6 +44,12 @@ class CitizenReport(BaseModel):
         if len(v) < 3:
             raise ValueError("text too short")
         return v
+
+
+class PartnerReport(CitizenReport):
+    """A report pushed by another system. ``external_id`` makes redelivery safe."""
+
+    external_id: str = Field(min_length=1, max_length=100)
 
 
 class RateLimiter:
@@ -60,17 +71,25 @@ class RateLimiter:
 def create_app(engine: Engine | None = None, start_feed: bool = True) -> FastAPI:
     settings = get_settings()
     limiter = RateLimiter(limit=10, window_s=60)
+    retries = IdempotencyCache()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.engine = engine or Engine(settings)
+        cfg = app.state.engine.settings
+        if not cfg.supervisor_token:
+            log.warning("SUPERVISOR_TOKEN is not set: anyone who can reach this API can decide approvals")
+        if cfg.outbound_webhook_url:
+            app.state.engine.bus.listeners.append(
+                WebhookSender(cfg.outbound_webhook_url, cfg.outbound_webhook_secret)
+            )
         if start_feed:
             await app.state.engine.start()
         yield
         await app.state.engine.stop()
 
     app = FastAPI(
-        title="UrbanRelay API",
+        title="Repair Dispatch API",
         version=__version__,
         description="Multi-agent urban infrastructure repair prioritisation and dispatch.",
         lifespan=lifespan,
@@ -82,6 +101,36 @@ def create_app(engine: Engine | None = None, start_feed: bool = True) -> FastAPI
 
     def eng(request: Request) -> Engine:
         return request.app.state.engine
+
+    def accept(
+        report: CitizenReport,
+        source: str,
+        key: str | None,
+        request: Request,
+        background: BackgroundTasks,
+    ) -> dict[str, Any]:
+        """Start the agents for one report, or return the first answer again if this is a retry."""
+        if not valid_coords(report.lat, report.lon):
+            raise HTTPException(status_code=422, detail="Invalid location.")
+        fingerprint = retries.fingerprint(report.model_dump_json())
+        if key and (seen := retries.get(key)):
+            if seen[0] != fingerprint:
+                raise HTTPException(status_code=409, detail="This key was already used for another report.")
+            return {"accepted": True, "report_id": seen[1], "duplicate": True}
+        rep = Report(
+            id=new_id(source),
+            source=source,
+            created_at=utcnow(),
+            text=report.text,
+            descriptor=report.text[:80],
+            address=report.address,
+            lat=report.lat,
+            lon=report.lon,
+        )
+        if key:
+            retries.put(key, fingerprint, rep.id)
+        background.add_task(eng(request).process, [rep])
+        return {"accepted": True, "report_id": rep.id, "duplicate": False}
 
     @app.get("/api/health")
     async def health() -> dict[str, Any]:
@@ -124,31 +173,63 @@ def create_app(engine: Engine | None = None, start_feed: bool = True) -> FastAPI
         return EventSourceResponse(gen())
 
     @app.post("/api/reports", status_code=202)
-    async def submit(report: CitizenReport, request: Request, background: BackgroundTasks) -> dict[str, Any]:
+    async def submit(
+        report: CitizenReport,
+        request: Request,
+        background: BackgroundTasks,
+        idempotency_key: str | None = Header(default=None, min_length=8, max_length=100),
+    ) -> dict[str, Any]:
         client = request.client.host if request.client else "anon"
         if not limiter.allow(client):
             raise HTTPException(status_code=429, detail="Too many reports; try again in a minute.")
-        if not valid_coords(report.lat, report.lon):
-            raise HTTPException(status_code=422, detail="Invalid location.")
-        rep = Report(
-            id=new_id("web"),
-            source="web",
-            created_at=utcnow(),
-            text=report.text,
-            descriptor=report.text[:80],
-            address=report.address,
-            lat=report.lat,
-            lon=report.lon,
-        )
-        background.add_task(eng(request).process, [rep])
-        return {"accepted": True, "report_id": rep.id}
+        key = f"web:{client}:{idempotency_key}" if idempotency_key else None
+        return accept(report, "web", key, request, background)
+
+    @app.post("/api/webhooks/reports", status_code=202)
+    async def report_webhook(
+        request: Request,
+        background: BackgroundTasks,
+        x_timestamp: str | None = Header(default=None),
+        x_signature_256: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        """Another system (a 311 line, a form, an n8n flow) pushes a report here as it happens."""
+        secret = eng(request).settings.inbound_webhook_secret
+        if not secret:
+            raise HTTPException(status_code=404, detail="The report webhook is not enabled.")
+        body = bytearray()
+        async for chunk in request.stream():
+            body += chunk
+            if len(body) > MAX_WEBHOOK_BYTES:
+                raise HTTPException(status_code=413, detail="Payload too large.")
+        if not verify_signature(secret, x_timestamp, bytes(body), x_signature_256):
+            raise HTTPException(status_code=401, detail="Invalid or expired signature.")
+        try:
+            report = PartnerReport.model_validate_json(bytes(body))
+        except ValidationError as exc:
+            raise HTTPException(
+                status_code=422,
+                detail=exc.errors(include_url=False, include_context=False, include_input=False),
+            ) from exc
+        return accept(report, "hook", f"hook:{report.external_id}", request, background)
 
     @app.get("/api/approvals")
     async def approvals(request: Request) -> list[dict[str, Any]]:
         return eng(request).pending()
 
     @app.post("/api/runs/{run_id}/decisions")
-    async def decide(run_id: str, decisions: list[ApprovalDecision], request: Request) -> dict[str, Any]:
+    async def decide(
+        run_id: str,
+        decisions: list[ApprovalDecision],
+        request: Request,
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        token = eng(request).settings.supervisor_token
+        if token and not bearer_matches(authorization, token):
+            raise HTTPException(
+                status_code=401,
+                detail="Supervisor access code is missing or wrong.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
         if not decisions:
             raise HTTPException(status_code=422, detail="At least one decision is required.")
         ok = await eng(request).resolve(run_id, [d.model_dump() for d in decisions])

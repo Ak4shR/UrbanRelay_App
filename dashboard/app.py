@@ -21,8 +21,8 @@ REPORT = Path(os.getenv("EVAL_REPORT", "reports/eval_report.json"))
 API = os.getenv("URBANRELAY_API", "http://localhost:8000").rstrip("/")
 SYSTEM, BASELINE = "#5b8def", "#c98a55"  # validated two-series palette
 
-st.set_page_config(page_title="UrbanRelay evaluation", layout="wide")
-st.title("UrbanRelay evaluation")
+st.set_page_config(page_title="Repair Dispatch evaluation", layout="wide")
+st.title("Repair Dispatch evaluation")
 st.caption(
     "Multi-agent dispatch versus a single-pass baseline, scored against the city's own repair records."
 )

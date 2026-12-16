@@ -11,6 +11,16 @@ interface Metrics {
   wasted_dispatch_rate?: number | null;
   actionability_auc?: number | null;
   urgency_spearman?: number | null;
+  fault_coverage?: number | null;
+}
+
+type Range = [number, number] | null;
+
+interface Comparison {
+  system_ci: Range;
+  baseline_ci: Range;
+  difference_ci: Range;
+  verdict: "system better" | "baseline better" | "no clear difference" | "not enough data";
 }
 
 interface Judge {
@@ -27,6 +37,7 @@ interface EvalReport {
   generated_at: string;
   data: { reports_evaluated: number; batches: number; window?: string[] };
   llm: { providers: string[] };
+  comparison?: Record<string, Comparison>;
   system: { metrics: Metrics; judge: Judge; critic_revisions: number };
   baseline: { name: string; metrics: Metrics; judge: Judge };
 }
@@ -35,11 +46,11 @@ interface EvalReport {
 const SYS = "#5b8def";
 const BASE = "#c98a55";
 
-const ROWS: { key: string; label: string; better: "higher" | "lower"; get: (m: Metrics) => number | null | undefined }[] = [
+const ROWS: { key: string; label: string; better: "higher" | "lower"; get: (m: Metrics) => number | null | undefined; compare?: string }[] = [
   { key: "dup", label: "Duplicate reports caught (F1)", better: "higher", get: (m) => m.duplicate_detection?.f1 },
-  { key: "prec", label: "Dispatches that led to a repair", better: "higher", get: (m) => m.dispatch_precision },
+  { key: "prec", label: "Dispatches that led to a repair", better: "higher", get: (m) => m.dispatch_precision, compare: "dispatch_precision" },
   { key: "waste", label: "Dispatches wasted: no fault, duplicate or not the city's job", better: "lower", get: (m) => m.wasted_dispatch_rate },
-  { key: "auc", label: "Urgency score separates real faults (AUC)", better: "higher", get: (m) => m.actionability_auc },
+  { key: "auc", label: "Urgency score separates real faults (AUC, 50% is chance)", better: "higher", get: (m) => m.actionability_auc, compare: "actionability_auc" },
   { key: "route", label: "Routed to the right department", better: "higher", get: (m) => m.routing_accuracy },
 ];
 
@@ -52,6 +63,24 @@ function Bar({ value, color, label }: { value: number | null | undefined; color:
       </span>
       <span className="evbar__val">{v == null ? "n/a" : `${Math.round(v * 100)}%`}</span>
     </div>
+  );
+}
+
+const VERDICT: Record<Comparison["verdict"], string> = {
+  "system better": "The agents do better",
+  "baseline better": "The baseline does better",
+  "no clear difference": "No clear difference",
+  "not enough data": "Not enough data to tell",
+};
+
+function Reading({ c }: { c?: Comparison }) {
+  if (!c) return null;
+  const pts = (v: number) => `${v > 0 ? "+" : ""}${Math.round(v * 100)}`;
+  return (
+    <p className={`reading reading--${c.verdict.replaceAll(" ", "-")}`}>
+      <b>{VERDICT[c.verdict]}</b>
+      {c.difference_ci && ` (gap ${pts(c.difference_ci[0])} to ${pts(c.difference_ci[1])} points, 95% interval)`}
+    </p>
   );
 }
 
@@ -82,9 +111,12 @@ export default function EvalPanel({ url }: { url: string }) {
   return (
     <div className="eval">
       <p className="eval__lede">
-        {report.data.reports_evaluated} real service requests replayed through the agents and through a{" "}
-        {report.baseline.name.toLowerCase()} baseline, then checked against what the city actually did.
+        {report.data.reports_evaluated} real service requests replayed through the agents and through a simpler
+        baseline, then checked against what the city actually did.
       </p>
+      {report.llm.providers.includes("offline rules") && (
+        <p className="note">No language model was used in this run. It compares the agents' rules with simpler rules.</p>
+      )}
       <div className="legend-row" aria-hidden>
         <span>
           <i style={{ background: SYS }} /> Multi-agent system
@@ -103,6 +135,7 @@ export default function EvalPanel({ url }: { url: string }) {
             <dd>
               <Bar value={row.get(s)} color={SYS} label="Multi-agent system" />
               <Bar value={row.get(b)} color={BASE} label={report.baseline.name} />
+              <Reading c={row.compare ? report.comparison?.[row.compare] : undefined} />
             </dd>
           </div>
         ))}
@@ -121,6 +154,11 @@ export default function EvalPanel({ url }: { url: string }) {
             <th scope="row">Reports merged as duplicates</th>
             <td>{s.merged_reports ?? "n/a"}</td>
             <td>{b.merged_reports ?? "n/a"}</td>
+          </tr>
+          <tr>
+            <th scope="row">Real faults that got a crew in time</th>
+            <td>{s.fault_coverage == null ? "n/a" : `${Math.round(s.fault_coverage * 100)}%`}</td>
+            <td>{b.fault_coverage == null ? "n/a" : `${Math.round(b.fault_coverage * 100)}%`}</td>
           </tr>
           <tr>
             <th scope="row">Crew dispatches</th>
