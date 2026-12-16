@@ -22,6 +22,7 @@ from urbanrelay.engine import Engine
 from urbanrelay.eval.baseline import run_baseline
 from urbanrelay.eval.judge import judge
 from urbanrelay.eval.metrics import ReportDecision, compute_metrics
+from urbanrelay.eval.stats import compare
 from urbanrelay.memory import VectorMemory
 from urbanrelay.models import Report
 from urbanrelay.store import Store
@@ -58,21 +59,32 @@ def system_decisions(
                 truth_agency=truth.agency if truth else None,
                 truth_outcome=truth.outcome if truth else "open",
                 hours_to_close=truth.hours_to_close if truth else None,
+                covered=inc is not None and inc.id in dispatched_incidents,
             )
         )
     return out
 
 
 async def _run_system(engine: Engine, batches: list[list[Report]]) -> list[float]:
-    """Process batches in order. Crews are released as *report time* advances between batches."""
+    """Process batches in order. Crews are released as *report time* advances between batches.
+
+    Every approval is granted straight away: there is no supervisor in a replay, and an unanswered
+    approval would leave that run paused with its crews locked.
+    """
     latencies = []
-    offset = timedelta(0)
     for i, b in enumerate(batches):
         if i:
-            offset += max(timedelta(0), b[0].created_at - batches[i - 1][0].created_at)
-            engine.store.complete_due_orders(datetime.now(UTC) + offset, sim_speed=1.0)
+            engine.store.clock_offset += max(timedelta(0), b[0].created_at - batches[i - 1][0].created_at)
+            engine.store.complete_due_orders(engine.store.now(), sim_speed=1.0)
+            engine.store.assign_queued()
         start = time.perf_counter()
-        await engine.process(b)
+        run_id = await engine.process(b)
+        pending = [w for w in engine.pending() if w["run_id"] == run_id]
+        if pending:
+            approve = {"decision": "approve", "reviewer": "evaluation"}
+            await engine.resolve(run_id, [{"work_order_id": w["id"], **approve} for w in pending])
+        if engine.store.runs.get(run_id, {}).get("status") not in {"completed", None}:
+            raise RuntimeError(f"evaluation batch {i + 1} did not finish: {engine.store.runs[run_id]}")
         latencies.append(time.perf_counter() - start)
     return latencies
 
@@ -81,12 +93,12 @@ def evaluate(
     reports: list[Report],
     settings: Settings,
     batch_size: int = 15,
-    max_batches: int = 20,
+    max_batches: int | None = None,
     history_fraction: float = 0.5,
     judge_sample: int = 20,
     seed: int = 7,
 ) -> dict[str, Any]:
-    settings = settings.model_copy(update={"approval_min_level": "P0", "feed_mode": "off"})
+    settings = settings.model_copy(update={"feed_mode": "off", "auto_approve_after_s": 0.0})
     engine = Engine(settings, store=Store(), memory=VectorMemory())
     engine.bootstrap(reports, history_fraction)
     queue = engine.replay_queue
@@ -160,6 +172,7 @@ def evaluate(
             "truth_outcomes": truth_counts,
         },
         "llm": {"providers": engine.llm.names or ["offline rules"], "stats": engine.llm.snapshot()},
+        "comparison": compare(sys_dec, base_dec),
         "system": {
             "metrics": compute_metrics(sys_dec),
             "latency_s": {
@@ -170,12 +183,38 @@ def evaluate(
             "judge": judge(engine.llm, sys_items),
         },
         "baseline": {
-            "name": "LLM-only single pass" if engine.llm.available else "rules-only single pass",
+            "name": "Single LLM call" if engine.llm.available else "Simple rules, no agents",
             "served_by": base_served,
             "metrics": compute_metrics(base_dec),
             "judge": judge(engine.llm, base_items),
         },
     }
+
+
+def _comparison_lines(report: dict[str, Any]) -> list[str]:
+    """Say plainly whether the gap between the two systems is larger than chance."""
+    labels = {"dispatch_precision": "Dispatch precision", "actionability_auc": "Actionability AUC"}
+
+    def ci(v: list[float] | None) -> str:
+        return f"{v[0]:.2f} to {v[1]:.2f}" if v else "n/a"
+
+    lines = [
+        "",
+        "## How sure are we? (95% intervals)",
+        "",
+        f"| Metric | Multi-agent system | {report['baseline']['name']} | Difference | Reading |",
+        "|---|---|---|---|---|",
+    ]
+    for key, c in report.get("comparison", {}).items():
+        lines.append(
+            f"| {labels[key]} | {ci(c['system_ci'])} | {ci(c['baseline_ci'])} "
+            f"| {ci(c['difference_ci'])} | {c['verdict']} |"
+        )
+    known = report["system"]["metrics"].get("dispatches_with_known_outcome")
+    lines += ["", f"Dispatch precision for the system rests on {known} dispatches with a known outcome."]
+    if report["llm"]["providers"] == ["offline rules"]:
+        lines.append("No language model was used in this run: both columns are rule-based.")
+    return lines
 
 
 def to_markdown(report: dict[str, Any]) -> str:
@@ -221,6 +260,7 @@ def to_markdown(report: dict[str, Any]) -> str:
             b.get("wasted_dispatch_rate"),
             "↓",
         ),
+        ("Real faults that got a crew in the window", s.get("fault_coverage"), b.get("fault_coverage"), "↑"),
         ("Reports merged as duplicates", s.get("merged_reports"), b.get("merged_reports"), ""),
         (
             "Actionability AUC (score vs. repaired)",
@@ -236,7 +276,7 @@ def to_markdown(report: dict[str, Any]) -> str:
         ),
     ]
     lines = [
-        "# UrbanRelay evaluation",
+        "# Evaluation",
         "",
         f"Generated {report['generated_at'][:16].replace('T', ' ')} UTC from {report['data']['reports_evaluated']} "
         f"real reports in {report['data']['batches']} batches. Model: {', '.join(report['llm']['providers'])}.",
@@ -245,6 +285,7 @@ def to_markdown(report: dict[str, Any]) -> str:
         "|---|---|---|---|",
     ]
     lines += [f"| {name} | {fmt(sv)} | {fmt(bv)} | {arrow} |" for name, sv, bv, arrow in rows]
+    lines += _comparison_lines(report)
     sj, bj = report["system"]["judge"], report["baseline"]["judge"]
     lines += ["", "## LLM-as-judge (1-5)", ""]
     if sj.get("status") == "ok":
@@ -283,7 +324,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument(
         "--snapshot", help="records file (.json or .json.gz); defaults to the bundled snapshot"
     )
-    parser.add_argument("--batches", type=int, default=20)
+    parser.add_argument("--batches", type=int, default=0, help="0 replays every held-out report")
     parser.add_argument("--batch-size", type=int, default=15)
     parser.add_argument("--history-fraction", type=float, default=0.5)
     parser.add_argument("--judge-sample", type=int, default=20)
@@ -295,7 +336,12 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit("No snapshot found. Run scripts/fetch_snapshot.py first.")
     reports = normalize_records(load_records_file(path))
     report = evaluate(
-        reports, get_settings(), args.batch_size, args.batches, args.history_fraction, args.judge_sample
+        reports,
+        get_settings(),
+        args.batch_size,
+        args.batches or None,
+        args.history_fraction,
+        args.judge_sample,
     )
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)

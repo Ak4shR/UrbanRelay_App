@@ -41,7 +41,7 @@ jobs:
           LANGSMITH_TRACING: ${{ secrets.LANGSMITH_API_KEY != '' && 'true' || 'false' }}
           LANGSMITH_API_KEY: ${{ secrets.LANGSMITH_API_KEY }}
           LANGSMITH_PROJECT: urbanrelay-eval
-        run: urbanrelay-eval --batches 30 --batch-size 15 --out reports
+        run: urbanrelay-eval --batch-size 15 --out reports
       - name: Summary
         run: cat reports/eval_report.md >> "$GITHUB_STEP_SUMMARY"
       - name: Commit

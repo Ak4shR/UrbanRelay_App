@@ -83,6 +83,7 @@ def run_baseline(
                 truth_agency=truth.agency if truth else None,
                 truth_outcome=truth.outcome if truth else "open",
                 hours_to_close=truth.hours_to_close if truth else None,
+                covered=True,  # it sends a crew for every fault and ignores how many crews exist
             )
         )
         if why:

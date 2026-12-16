@@ -30,6 +30,7 @@ class ReportDecision:
     truth_agency: str | None
     truth_outcome: str
     hours_to_close: float | None
+    covered: bool = False  # a crew was sent for this fault, through this report or the one it was merged into
 
 
 def _safe(x: float | None) -> float | None:
@@ -73,6 +74,8 @@ def compute_metrics(decisions: list[ReportDecision]) -> dict[str, Any]:
     useful = [d for d in judged if d.truth_outcome == "repaired"]
     wasted = [d for d in judged if d.truth_outcome != "repaired"]
 
+    real = [d for d in decisions if d.truth_outcome == "repaired"]
+
     # A report merged as a duplicate makes no separate claim on a crew, so its effective score is 0.
     def eff(d: ReportDecision) -> float:
         return 0.0 if d.duplicate else d.score
@@ -95,6 +98,7 @@ def compute_metrics(decisions: list[ReportDecision]) -> dict[str, Any]:
         "dispatches_with_known_outcome": len(judged),
         "dispatch_precision": _safe(len(useful) / len(judged)) if judged else None,
         "wasted_dispatch_rate": _safe(len(wasted) / len(judged)) if judged else None,
+        "fault_coverage": _safe(sum(d.covered for d in real) / len(real)) if real else None,
         "actionability_auc": _safe(auc),
         "urgency_spearman": _safe(rho),
         "score_mean": _safe(float(np.mean([d.score for d in decisions]))),

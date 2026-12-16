@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from urbanrelay.eval.metrics import ReportDecision, compute_metrics, prf
+from urbanrelay.eval.stats import compare  # noqa: E402
 
 
 def d(
@@ -68,3 +69,29 @@ def test_dashboard_runs(tmp_path, monkeypatch):
     monkeypatch.setenv("URBANRELAY_API", "http://127.0.0.1:9")
     at = AppTest.from_file(str(Path(__file__).parents[1] / "dashboard" / "app.py"), default_timeout=30).run()
     assert not at.exception
+
+
+def _decisions(scores, outcomes, sent=None):
+    sent = sent or [True] * len(scores)
+    return [
+        ReportDecision(str(i), "pothole_road", s, False, d, "DOT", o, 1.0)
+        for i, (s, o, d) in enumerate(zip(scores, outcomes, sent, strict=True))
+    ]
+
+
+def test_compare_separates_signal_from_noise():
+    outcomes = ["repaired", "not_found"] * 60
+    good = _decisions([90.0, 10.0] * 60, outcomes, [True, False] * 60)
+    flat = _decisions([50.0, 50.0] * 60, outcomes)
+    won = compare(good, flat, samples=200)
+    assert {m["verdict"] for m in won.values()} == {"system better"}
+    assert {m["verdict"] for m in compare(flat, good, samples=200).values()} == {"baseline better"}
+    assert {m["verdict"] for m in compare(flat, flat, samples=200).values()} == {"no clear difference"}
+
+
+def test_compare_needs_matching_reports_and_enough_data():
+    one = _decisions([1.0], ["open"])
+    assert {m["verdict"] for m in compare(one, one, samples=20).values()} == {"not enough data"}
+    assert compare([], []) == {}
+    with pytest.raises(ValueError):
+        compare(one, [])

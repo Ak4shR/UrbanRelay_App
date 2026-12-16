@@ -1,20 +1,20 @@
 {
-  "generated_at": "2026-12-14T22:31:46.943208+00:00",
+  "generated_at": "2026-12-16T12:01:18.337616+00:00",
   "data": {
-    "reports_evaluated": 450,
-    "batches": 30,
+    "reports_evaluated": 672,
+    "batches": 45,
     "batch_size": 15,
     "history_reports": 672,
     "window": [
       "2026-11-23T05:24:00+00:00",
-      "2026-11-23T15:25:29+00:00"
+      "2026-11-23T22:28:34+00:00"
     ],
     "truth_outcomes": {
-      "open": 184,
-      "other": 27,
-      "referred": 70,
-      "not_found": 58,
-      "repaired": 110,
+      "open": 307,
+      "other": 40,
+      "referred": 105,
+      "not_found": 78,
+      "repaired": 141,
       "duplicate": 1
     }
   },
@@ -24,9 +24,41 @@
     ],
     "stats": {}
   },
+  "comparison": {
+    "dispatch_precision": {
+      "system_ci": [
+        0.489,
+        0.631
+      ],
+      "baseline_ci": [
+        0.381,
+        0.487
+      ],
+      "difference_ci": [
+        0.08,
+        0.173
+      ],
+      "verdict": "system better"
+    },
+    "actionability_auc": {
+      "system_ci": [
+        0.533,
+        0.681
+      ],
+      "baseline_ci": [
+        0.578,
+        0.713
+      ],
+      "difference_ci": [
+        -0.096,
+        0.012
+      ],
+      "verdict": "no clear difference"
+    }
+  },
   "system": {
     "metrics": {
-      "reports": 450,
+      "reports": 672,
       "routing_accuracy": 1.0,
       "duplicate_detection": {
         "precision": null,
@@ -35,30 +67,31 @@
         "support": 1,
         "note": "source labels too few duplicates to score"
       },
-      "crew_dispatches": 38,
-      "merged_reports": 28,
-      "dispatches_with_known_outcome": 23,
-      "dispatch_precision": 0.3478,
-      "wasted_dispatch_rate": 0.6522,
-      "actionability_auc": 0.5836,
-      "urgency_spearman": -0.2626,
-      "score_mean": 38.0251
+      "crew_dispatches": 309,
+      "merged_reports": 53,
+      "dispatches_with_known_outcome": 183,
+      "dispatch_precision": 0.5574,
+      "wasted_dispatch_rate": 0.4426,
+      "fault_coverage": 0.8156,
+      "actionability_auc": 0.6049,
+      "urgency_spearman": -0.2322,
+      "score_mean": 36.7436
     },
     "latency_s": {
-      "mean_per_batch": 0.227,
-      "max_per_batch": 1.603
+      "mean_per_batch": 0.171,
+      "max_per_batch": 0.301
     },
-    "critic_revisions": 22,
+    "critic_revisions": 29,
     "judge": {
       "status": "skipped",
       "reason": "no LLM API key configured"
     }
   },
   "baseline": {
-    "name": "rules-only single pass",
+    "name": "Simple rules, no agents",
     "served_by": "rules-single-pass",
     "metrics": {
-      "reports": 450,
+      "reports": 672,
       "routing_accuracy": 1.0,
       "duplicate_detection": {
         "precision": null,
@@ -67,14 +100,15 @@
         "support": 1,
         "note": "source labels too few duplicates to score"
       },
-      "crew_dispatches": 450,
+      "crew_dispatches": 672,
       "merged_reports": 0,
-      "dispatches_with_known_outcome": 239,
-      "dispatch_precision": 0.4603,
-      "wasted_dispatch_rate": 0.5397,
-      "actionability_auc": 0.6182,
-      "urgency_spearman": -0.2009,
-      "score_mean": 31.0489
+      "dispatches_with_known_outcome": 325,
+      "dispatch_precision": 0.4338,
+      "wasted_dispatch_rate": 0.5662,
+      "fault_coverage": 1.0,
+      "actionability_auc": 0.6454,
+      "urgency_spearman": -0.2164,
+      "score_mean": 29.8065
     },
     "judge": {
       "status": "skipped",
