@@ -1,21 +1,21 @@
 {
-  "generated_at": "2026-12-14T22:31:46.943208+00:00",
+  "generated_at": "2026-12-21T12:56:32.967155+00:00",
   "data": {
     "reports_evaluated": 450,
     "batches": 30,
     "batch_size": 15,
-    "history_reports": 672,
+    "history_reports": 947,
     "window": [
-      "2026-11-23T05:24:00+00:00",
-      "2026-11-23T15:25:29+00:00"
+      "2026-11-28T17:57:00+00:00",
+      "2026-11-29T18:49:13+00:00"
     ],
     "truth_outcomes": {
-      "open": 184,
-      "other": 27,
-      "referred": 70,
-      "not_found": 58,
-      "repaired": 110,
-      "duplicate": 1
+      "open": 186,
+      "repaired": 136,
+      "not_found": 48,
+      "referred": 61,
+      "other": 11,
+      "duplicate": 8
     }
   },
   "llm": {
@@ -29,26 +29,25 @@
       "reports": 450,
       "routing_accuracy": 1.0,
       "duplicate_detection": {
-        "precision": null,
-        "recall": null,
-        "f1": null,
-        "support": 1,
-        "note": "source labels too few duplicates to score"
+        "precision": 0.1951,
+        "recall": 1.0,
+        "f1": 0.3265,
+        "support": 8
       },
-      "crew_dispatches": 38,
-      "merged_reports": 28,
-      "dispatches_with_known_outcome": 23,
-      "dispatch_precision": 0.3478,
-      "wasted_dispatch_rate": 0.6522,
-      "actionability_auc": 0.5836,
-      "urgency_spearman": -0.2626,
-      "score_mean": 38.0251
+      "crew_dispatches": 26,
+      "merged_reports": 41,
+      "dispatches_with_known_outcome": 7,
+      "dispatch_precision": 0.7143,
+      "wasted_dispatch_rate": 0.2857,
+      "actionability_auc": 0.6292,
+      "urgency_spearman": -0.1212,
+      "score_mean": 40.2376
     },
     "latency_s": {
-      "mean_per_batch": 0.227,
-      "max_per_batch": 1.603
+      "mean_per_batch": 0.219,
+      "max_per_batch": 1.352
     },
-    "critic_revisions": 22,
+    "critic_revisions": 27,
     "judge": {
       "status": "skipped",
       "reason": "no LLM API key configured"
@@ -62,19 +61,18 @@
       "routing_accuracy": 1.0,
       "duplicate_detection": {
         "precision": null,
-        "recall": null,
-        "f1": null,
-        "support": 1,
-        "note": "source labels too few duplicates to score"
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 8
       },
       "crew_dispatches": 450,
       "merged_reports": 0,
-      "dispatches_with_known_outcome": 239,
-      "dispatch_precision": 0.4603,
-      "wasted_dispatch_rate": 0.5397,
-      "actionability_auc": 0.6182,
-      "urgency_spearman": -0.2009,
-      "score_mean": 31.0489
+      "dispatches_with_known_outcome": 253,
+      "dispatch_precision": 0.5375,
+      "wasted_dispatch_rate": 0.4625,
+      "actionability_auc": 0.6029,
+      "urgency_spearman": -0.0293,
+      "score_mean": 33.0
     },
     "judge": {
       "status": "skipped",
